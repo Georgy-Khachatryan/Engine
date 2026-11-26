@@ -118,31 +118,6 @@ void UpdateMeshStreamingSystem(MeshStreamingSystem* system, AsyncTransferQueue* 
 	for (u32 runtime_mesh_index = 0; runtime_mesh_index < runtime_meshes.count; runtime_mesh_index += 1) {
 		auto& mesh = runtime_meshes[runtime_mesh_index];
 		
-		if (mesh.state == MeshRuntimeState::Allocate) {
-			auto& layout = streams.runtime_data_layout[mesh.mesh_asset_index];
-			u32 mesh_size = ComputeRuntimeMeshSize(layout);
-			
-			auto heap_allocation = system->heap.Allocate(mesh_size);
-			if (heap_allocation.index != u32_max) {
-				mesh.allocation = heap_allocation;
-				
-				system->total_allocated_size += system->heap.GetMemoryBlockSize(heap_allocation);
-				
-				u64 file_read_index = AsyncCopyFileToBuffer(
-					async_transfer_queue,
-					mesh_asset_buffer.buffer.resource,
-					system->heap.GetMemoryBlockOffset(heap_allocation) + base_allocation_offset,
-					mesh_asset_buffer.buffer.size,
-					streams.runtime_file[mesh.mesh_asset_index].file,
-					layout.page_count * MeshletPageHeader::page_size,
-					mesh_size
-				);
-				
-				mesh.state      = MeshRuntimeState::FileRead;
-				mesh.wait_index = EncodeFileReadWaitIndex(file_read_index);
-			}
-		}
-		
 		if (mesh.state == MeshRuntimeState::FileRead && IsWaitComplete(mesh.wait_index, current_frame_index, completed_file_read_index)) {
 			mesh.state      = MeshRuntimeState::Ready;
 			mesh.wait_index = 0;
@@ -186,43 +161,59 @@ void UpdateMeshStreamingSystem(MeshStreamingSystem* system, AsyncTransferQueue* 
 		HeapSort(requests);
 		
 		u64 memory_size_for_all_requests = 0;
-		u64 allocate_memory_size = 0;
+		u64 failed_to_allocate_memory_size = 0;
 		for (u64 i = 0; (i < requests.count) && (memory_size_for_all_requests < buffer_size); i += 1) {
 			u64 request = requests[i];
 			u32 mesh_asset_index = (u32)(request >> 0);
 			u32 cache_priority   = (u32)(request >> 32);
 			
-			auto* element = HashTableFind(mesh_asset_id_to_runtime_mesh_index, mesh_asset_index);
+			auto& layout = streams.runtime_data_layout[mesh_asset_index];
+			u32 mesh_size = ComputeRuntimeMeshSize(layout);
 			
-			u32 runtime_mesh_index = 0;
-			if (element != nullptr) {
-				runtime_mesh_index = element->value;
-			} else if (free_mesh_indices.count != 0) {
-				runtime_mesh_index = ArrayPopLast(free_mesh_indices);
-				
-				auto& mesh = runtime_meshes[runtime_mesh_index];
-				mesh.state            = MeshRuntimeState::Allocate;
+			memory_size_for_all_requests += mesh_size;
+			if (memory_size_for_all_requests > buffer_size) break;
+			
+			auto* element = HashTableFind(mesh_asset_id_to_runtime_mesh_index, mesh_asset_index);
+			u32 runtime_mesh_index = element ? element->value : (free_mesh_indices.count ? ArrayPopLast(free_mesh_indices) : u32_max);
+			if (runtime_mesh_index == u32_max) continue;
+			
+			auto& mesh = runtime_meshes[runtime_mesh_index];
+			mesh.cache_frame_index = (u32)current_frame_index;
+			mesh.cache_priority    = cache_priority;
+			
+			if (mesh.state == MeshRuntimeState::Free) {
+				mesh.state = MeshRuntimeState::Allocate;
 				mesh.mesh_asset_index = mesh_asset_index;
-			} else {
-				continue;
 			}
 			
-			u32 mesh_size = ComputeRuntimeMeshSize(streams.runtime_data_layout[mesh_asset_index]);
-			memory_size_for_all_requests += mesh_size;
-			
-			if (memory_size_for_all_requests <= buffer_size) {
-				auto& mesh = runtime_meshes[runtime_mesh_index];
-				mesh.cache_frame_index = (u32)current_frame_index;
-				mesh.cache_priority    = cache_priority;
-				
-				if (mesh.state == MeshRuntimeState::Allocate) {
-					allocate_memory_size += mesh_size;
+			if (mesh.state == MeshRuntimeState::Allocate) {
+				auto heap_allocation = system->heap.Allocate(mesh_size);
+				if (heap_allocation.index != u32_max) {
+					system->total_allocated_size += system->heap.GetMemoryBlockSize(heap_allocation);
+					
+					u64 file_read_index = AsyncCopyFileToBuffer(
+						async_transfer_queue,
+						mesh_asset_buffer.buffer.resource,
+						system->heap.GetMemoryBlockOffset(heap_allocation) + base_allocation_offset,
+						mesh_asset_buffer.buffer.size,
+						streams.runtime_file[mesh_asset_index].file,
+						layout.page_count * MeshletPageHeader::page_size,
+						mesh_size
+					);
+					
+					mesh.allocation = heap_allocation;
+					mesh.state      = MeshRuntimeState::FileRead;
+					mesh.wait_index = EncodeFileReadWaitIndex(file_read_index);
+				} else {
+					failed_to_allocate_memory_size += mesh_size;
 				}
 			}
 		}
 		
+		// TODO: Implement defragmentation.
 		// If we overflow the buffer start deallocating unused or low priority meshes.
-		u64 required_memory_size = system->total_allocated_size + allocate_memory_size;
+		// Don't deallocate failed_to_allocate_memory_size as the allocation failures might be caused by fragmentation.
+		u64 required_memory_size = system->total_allocated_size + failed_to_allocate_memory_size;
 		if (required_memory_size > buffer_size) {
 			deallocate_memory_size = required_memory_size - buffer_size;
 		}

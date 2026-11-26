@@ -10,10 +10,9 @@
 
 enum struct TextureMipLevelRuntimeState : u32 {
 	Free       = 0,
-	Allocate   = 1,
-	FileRead   = 2,
-	Ready      = 3,
-	Deallocate = 4,
+	FileRead   = 1,
+	Ready      = 2,
+	Deallocate = 3,
 };
 
 struct TextureRuntimeData {
@@ -190,56 +189,10 @@ void UpdateTextureStreamingSystem(TextureStreamingSystem* system, AsyncTransferQ
 		if (texture.packed_states == 0) continue;
 		
 		auto entity_id = system->descriptor_index_to_texture_entity_id[descriptor_index];
-		
-		auto& layout = streams.runtime_data_layout[entity_id.index];
-		auto& resource_allocation = streams.resource_allocation[entity_id.index];
-		auto sparse_layout = resource_allocation.sparse_layout;
+		auto sparse_layout = streams.resource_allocation[entity_id.index].sparse_layout;
 		
 		u32 end_mip_index = sparse_layout.regular_mip_count + (sparse_layout.packed_mip_count != 0 ? 1 : 0);
-		for (s32 mip_index = end_mip_index - 1; mip_index >= 0; mip_index -= 1) {
-			if (texture.LoadState(mip_index) == TextureMipLevelRuntimeState::Allocate) {
-				u32 tile_count = ComputeMipLevelTileCount(layout.size, mip_index, sparse_layout);
-				
-				if (system->free_tile_indices.count >= tile_count) {
-					texture.StoreState(mip_index, TextureMipLevelRuntimeState::FileRead);
-					
-					auto tile_indices = ArrayView<u32>{ system->free_tile_indices.data + system->free_tile_indices.count - tile_count, tile_count };
-					system->free_tile_indices.count -= tile_count;
-					
-					for (u32 mip_tile_index = 0; mip_tile_index < tile_count; mip_tile_index += 1) {
-						auto& tile = system->runtime_tiles[tile_indices[mip_tile_index]];
-						tile.descriptor_index = descriptor_index;
-						tile.mip_index        = mip_index;
-						tile.mip_tile_index   = mip_tile_index;
-						tile.state            = TextureRuntimeTileState::Ready;
-					}
-					
-					AsyncUpdateMemoryMappings(graphics_context, alloc, tile_indices, mip_index, resource_allocation.resource, system->memory_resource);
-					
-					u32 mip_count_to_read = mip_index >= sparse_layout.regular_mip_count ? sparse_layout.packed_mip_count : 1;
-					auto format = texture_format_info_map[(u32)layout.size.format];
-					
-					auto& runtime_file = streams.runtime_file[entity_id.index];
-					for (u32 i = 0; i < mip_count_to_read; i += 1) {
-						auto mip_size_texels = Math::Max(uint3(layout.size.x, layout.size.y, layout.size.DepthSliceCount()) >> (mip_index + i), 1u);
-						auto mip_size_blocks = DivideAndRoundUpLog2(mip_size_texels, uint3(format.block_size_log2, 0u));
-						auto mip_size_bytes  = AlignUp(mip_size_blocks.x * format.block_size_bytes, texture_row_pitch_alignment) * mip_size_blocks.y * mip_size_blocks.z;
-						
-						u64 file_read_index = AsyncCopyFileToTexture(
-							async_transfer_queue,
-							resource_allocation.resource,
-							mip_index + i,
-							TextureSize(layout.size.format, mip_size_texels.x, mip_size_texels.y, mip_size_texels.z, 1u, layout.size.type),
-							runtime_file.file,
-							ComputeMipLevelOffset(layout.size, mip_index + i, format),
-							mip_size_bytes
-						);
-						
-						texture.wait_index[mip_index] = EncodeFileReadWaitIndex(file_read_index);
-					}
-				}
-			}
-			
+		for (u32 mip_index = 0; mip_index < end_mip_index; mip_index += 1) {
 			if (texture.LoadState(mip_index) == TextureMipLevelRuntimeState::FileRead && IsWaitComplete(texture.wait_index[mip_index], current_frame_index, completed_file_read_index)) {
 				texture.wait_index[mip_index] = 0;
 				texture.StoreState(mip_index, TextureMipLevelRuntimeState::Ready);
@@ -262,31 +215,67 @@ void UpdateTextureStreamingSystem(TextureStreamingSystem* system, AsyncTransferQ
 		u32 total_tile_count = (u32)system->free_tile_indices.capacity;
 		
 		u32 tile_count_for_all_requests = 0;
-		u32 allocate_tile_count = 0;
 		for (u64 i = 0; (i < requests.count) && (tile_count_for_all_requests < total_tile_count); i += 1) {
 			auto [descriptor_index, mip_index, tile_count] = DecodeTextureSubresourceID(requests[i]);
 			
-			auto& texture = system->runtime_textures[descriptor_index];
 			tile_count_for_all_requests += tile_count;
+			if (tile_count_for_all_requests > total_tile_count) break;
 			
-			if (tile_count_for_all_requests <= total_tile_count) {
-				texture.cache_frame_index = (u32)current_frame_index;
-				texture.cache_mip_index   = mip_index; // The highest detail MIP level is always set last because requests are sorted.
-				
-				if (texture.LoadState(mip_index) == TextureMipLevelRuntimeState::Free) {
-					texture.StoreState(mip_index, TextureMipLevelRuntimeState::Allocate);
-				}
-				
-				if (texture.LoadState(mip_index) == TextureMipLevelRuntimeState::Allocate) {
-					allocate_tile_count += tile_count;
+			auto& texture = system->runtime_textures[descriptor_index];
+			texture.cache_frame_index = (u32)current_frame_index;
+			texture.cache_mip_index   = mip_index; // The highest detail MIP level is always set last because requests are sorted.
+			
+			if (texture.LoadState(mip_index) == TextureMipLevelRuntimeState::Free) {
+				if (system->free_tile_indices.count >= tile_count) {
+					texture.StoreState(mip_index, TextureMipLevelRuntimeState::FileRead);
+					
+					auto entity_id = system->descriptor_index_to_texture_entity_id[descriptor_index];
+					
+					auto& layout = streams.runtime_data_layout[entity_id.index];
+					auto& resource_allocation = streams.resource_allocation[entity_id.index];
+					auto sparse_layout = resource_allocation.sparse_layout;
+					
+					auto tile_indices = ArrayView<u32>{ system->free_tile_indices.data + system->free_tile_indices.count - tile_count, tile_count };
+					system->free_tile_indices.count -= tile_count;
+					
+					for (u32 mip_tile_index = 0; mip_tile_index < tile_count; mip_tile_index += 1) {
+						auto& tile = system->runtime_tiles[tile_indices[mip_tile_index]];
+						tile.descriptor_index = descriptor_index;
+						tile.mip_index        = mip_index;
+						tile.mip_tile_index   = mip_tile_index;
+						tile.state            = TextureRuntimeTileState::Ready;
+					}
+					
+					AsyncUpdateMemoryMappings(graphics_context, alloc, tile_indices, mip_index, resource_allocation.resource, system->memory_resource);
+					
+					auto format = texture_format_info_map[(u32)layout.size.format];
+					u64 mip_level_offset = ComputeMipLevelOffset(layout.size, mip_index, format);
+					
+					auto& runtime_file = streams.runtime_file[entity_id.index];
+					
+					u32 mip_count_to_read = mip_index >= sparse_layout.regular_mip_count ? sparse_layout.packed_mip_count : 1;
+					for (u32 i = 0; i < mip_count_to_read; i += 1) {
+						auto mip_size_texels = Math::Max(uint3(layout.size.x, layout.size.y, layout.size.DepthSliceCount()) >> (mip_index + i), 1u);
+						auto mip_size_blocks = DivideAndRoundUpLog2(mip_size_texels, uint3(format.block_size_log2, 0u));
+						auto mip_size_bytes  = AlignUp(mip_size_blocks.x * format.block_size_bytes, texture_row_pitch_alignment) * mip_size_blocks.y * mip_size_blocks.z;
+						
+						u64 file_read_index = AsyncCopyFileToTexture(
+							async_transfer_queue,
+							resource_allocation.resource,
+							mip_index + i,
+							TextureSize(layout.size.format, mip_size_texels.x, mip_size_texels.y, mip_size_texels.z, 1u, layout.size.type),
+							runtime_file.file,
+							mip_level_offset,
+							mip_size_bytes
+						);
+						mip_level_offset += mip_size_bytes;
+						
+						texture.wait_index[mip_index] = EncodeFileReadWaitIndex(file_read_index);
+					}
+				} else {
+					deallocate_tile_count += tile_count;
 				}
 			}
-		}
-		
-		u32 total_allocated_tile_count = total_tile_count - (u32)system->free_tile_indices.count;
-		u32 required_tile_count = total_allocated_tile_count + allocate_tile_count;
-		if (required_tile_count > total_tile_count) {
-			deallocate_tile_count = required_tile_count - total_tile_count;
 		}
 		
 		deallocate_tile_count -= Math::Min(in_flight_deallocate_tile_count, deallocate_tile_count);
