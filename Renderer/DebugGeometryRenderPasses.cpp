@@ -5,6 +5,9 @@
 
 #define STBI_WRITE_NO_STDIO
 #define STB_IMAGE_WRITE_IMPLEMENTATION
+#define STBIW_MALLOC(size, user_data) (((StackAllocator*)(user_data))->Allocate(size))
+#define STBIW_REALLOC(data, old_size, new_size, user_data) (((StackAllocator*)(user_data))->Reallocate(data, old_size, new_size))
+#define STBIW_FREE(data, user_data) ((void)(data)), ((void)(user_data))
 #include <SDK/stb/stb_image_write.h>
 
 static void BuildParametricSphere(StackAllocator* alloc, Array<float4>& result_vertices, Array<uint3>& result_triangles) {
@@ -406,12 +409,12 @@ void DebugScreenshotReadbackRenderPass::RecordPass(RecordContext* record_context
 				state->render_target_size.x,
 				state->render_target_size.y,
 				sizeof(u32),
-				&result_png_size
+				&result_png_size,
+				alloc
 			);
 			
 			if (result_png != nullptr) {
 				SystemWriteFile(file, result_png, result_png_size, 0);
-				STBIW_FREE(result_png);
 			}
 			
 			SystemCloseFile(file);
