@@ -240,6 +240,32 @@ static void EditorViewportDragDropTarget(WorldEntityType world_entity, UndoRedoS
 	}
 }
 
+static void EditorViewportSelection(WorldEntityType world_entity, UndoRedoSystem& undo_redo_system, WorldEntitySystem& world_system, EditorSelectionStateEntity world_selection_state_entity) {
+	auto& cursor_readback = world_entity.renderer_world->debug_cursor_readback;
+	if (cursor_readback.mesh_entity_index == u32_max) return;
+	
+	if (ImGui::IsItemClicked(ImGuiMouseButton_Middle) == false) return;
+	
+	auto* mesh_entities = QueryEntityTypeArray<MeshEntityType>(world_system);
+	if (BitArrayTestBit(mesh_entities->alive_mask, cursor_readback.mesh_entity_index) == false) return;
+	
+	auto mesh_entity = ExtractComponentStreams<GuidQuery>(mesh_entities, { cursor_readback.mesh_entity_index });
+	auto& selected_entities_hash_table = world_selection_state_entity.selection_state->selected_entities_hash_table;
+	
+	BeginUndoRedoCommand("Select Entity With Click"_sl, undo_redo_system, world_system, world_selection_state_entity.guid->guid);
+	if (ImGui::IsKeyDown(ImGuiMod_Ctrl)) {
+		if (HashTableFind(selected_entities_hash_table, mesh_entity.guid->guid) != nullptr) {
+			HashTableRemove(selected_entities_hash_table, mesh_entity.guid->guid);
+		} else {
+			HashTableAddOrFind(selected_entities_hash_table, &world_system.heap, mesh_entity.guid->guid);
+		}
+	} else {
+		HashTableClear(selected_entities_hash_table);
+		HashTableAddOrFind(selected_entities_hash_table, &world_system.heap, mesh_entity.guid->guid);
+	}
+	EndUndoRedoCommand(undo_redo_system);
+}
+
 void EditorViewportWindow(StackAllocator* alloc, UndoRedoSystem& undo_redo_system, WorldEntitySystem& world_system, AssetEntitySystem& asset_system, EditorSelectionStateEntity world_selection_state_entity, u64 world_entity_guid, GraphicsContext* graphics_context, VirtualResourceTable* resource_table, Array<EditorWorldView>& editor_world_views) {
 	auto world_entity  = QueryEntityByGUID<WorldEntityType>(world_system,  world_entity_guid);
 	auto camera_entity = QueryEntityByGUID<CameraEntityType>(world_system, world_entity.camera_entity->guid);
@@ -260,6 +286,7 @@ void EditorViewportWindow(StackAllocator* alloc, UndoRedoSystem& undo_redo_syste
 	bool scene_focused = ImGui::IsItemFocused();
 	
 	EditorViewportDragDropTarget(world_entity, undo_redo_system, world_system, asset_system, world_selection_state_entity);
+	EditorViewportSelection(world_entity, undo_redo_system, world_system, world_selection_state_entity);
 	
 	auto mouse_lock = ImGui::BeginMouseLock(scene_hovered, window_pos, window_pos + window_size);
 	mouse_lock.Update(ImGuiMouseButton_Left);
