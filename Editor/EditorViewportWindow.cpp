@@ -296,6 +296,12 @@ void EditorViewportWindow(StackAllocator* alloc, UndoRedoSystem& undo_redo_syste
 	output_settings.mode = SceneOutputMode::InternalRenderTarget;
 	output_settings.descriptor_index = scene_descriptor_heap_offset;
 	
+	auto& output_screenshot_state = renderer_world->output_screenshot_state;
+	if (output_screenshot_state.readback_state == ScreenshotReadbackState::None && ImGui::Shortcut(ImGuiKey_F11, ImGuiInputFlags_RouteGlobal)) {
+		output_screenshot_state.readback_state = ScreenshotReadbackState::TakeScreenshot;
+		output_screenshot_state.file_guid = GenerateRandomNumber64(world_system.guid_random_seed);
+	}
+	
 	auto& world_view = ArrayEmplace(editor_world_views, alloc);
 	world_view.resource_table    = resource_table;
 	world_view.world_system      = &world_system;

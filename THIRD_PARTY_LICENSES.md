@@ -77,6 +77,7 @@ SOFTWARE.
 ## STB libraries
 https://github.com/nothings/stb
 ### stb_image
+### stb_image_write
 ### stb_image_resize2
 ### stb_dxt
 

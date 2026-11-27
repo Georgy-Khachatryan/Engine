@@ -641,6 +641,12 @@ void BuildRenderPassesForFrame(RendererContext* renderer_context, RecordContext*
 		debug_visualization.mode = renderer_world.debug_visualization_mode;
 	}
 	
+	if (renderer_world.output_screenshot_state.readback_state != ScreenshotReadbackState::None) {
+		auto& screenshot_readback = render_passes.Add<DebugScreenshotReadbackRenderPass>();
+		screenshot_readback.state = &renderer_world.output_screenshot_state;
+		screenshot_readback.render_target_id = scene_radiance;
+	}
+	
 	auto& output_settings = renderer_world.output_settings;
 	
 	auto scene_output = scene_radiance;

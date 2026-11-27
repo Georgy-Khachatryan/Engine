@@ -126,3 +126,17 @@ void MainCS() {
 	readback_buffer.Store(0, result);
 }
 #endif // defined(DEBUG_READBACK)
+
+#if defined(DEBUG_SCREENSHOT)
+compile_const u32 thread_group_size = 16;
+
+[ThreadGroupSize(thread_group_size * thread_group_size, 1, 1)]
+void MainCS(uint2 group_id : SV_GroupID, uint thread_index : SV_GroupIndex) {
+	uint2 thread_id = group_id * thread_group_size + MortonDecode(thread_index);
+	
+	u32 result = EncodeR8G8B8A8_UNORM_SRGB(saturate(scene_radiance[thread_id]));
+	u32 offset = thread_id.y * constants.row_pitch + thread_id.x * sizeof(u32);
+	
+	readback_buffer.Store(offset, result);
+}
+#endif // defined(DEBUG_SCREENSHOT)

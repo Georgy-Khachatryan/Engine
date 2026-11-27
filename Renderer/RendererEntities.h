@@ -350,6 +350,24 @@ struct DebugCursorReadback {
 	u32 mesh_entity_geometry_index = u32_max;
 };
 
+enum struct ScreenshotReadbackState : u32 {
+	None           = 0,
+	TakeScreenshot = 1,
+	WaitForGpuCopy = 2,
+};
+
+struct SceneOutputScreenshotState {
+	ScreenshotReadbackState readback_state = ScreenshotReadbackState::None;
+	
+	u32 readback_buffer_size = 0;
+	NativeBufferResource readback_buffer;
+	u8* readback_buffer_cpu_address = nullptr;
+	u64 wait_index = 0;
+	uint2 render_target_size;
+	
+	u64 file_guid = 0;
+};
+
 enum struct SceneOutputMode : u32 {
 	InternalRenderTarget = 0,
 	ExternalRenderTarget = 1,
@@ -389,6 +407,7 @@ struct RendererWorld {
 	bool  enable_terrain_editor_preview = false;
 	
 	SceneOutputSettings output_settings;
+	SceneOutputScreenshotState output_screenshot_state;
 	
 	DebugVisualizationMode debug_visualization_mode = DebugVisualizationMode::None;
 	DebugFreezeCullingCamera debug_freeze_culling_camera;

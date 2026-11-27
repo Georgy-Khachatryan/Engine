@@ -209,7 +209,7 @@ float4 EncodeSRGB(float4 x) { return float4(EncodeSRGB(x.xyz), x.w); }
 float4 DecodeR8G8B8A8_UNORM(uint encoded) { return unpack_u8u32(encoded) * (1.0 / 255.0); }
 float4 DecodeR8G8B8A8_UNORM_SRGB(uint encoded) { return DecodeSRGB(DecodeR8G8B8A8_UNORM(encoded)); }
 
-uint EncodeR8G8B8A8_UNORM(float4 x) { return pack_clamp_u8(s32x4(x * 255.0)); }
+uint EncodeR8G8B8A8_UNORM(float4 x) { return pack_clamp_u8(s32x4(x * 255.0 + 0.5)); }
 uint EncodeR8G8B8A8_UNORM(float3 x, float a = 1.0) { return EncodeR8G8B8A8_UNORM(float4(x, a)); }
 uint EncodeR8G8B8A8_UNORM_SRGB(float4 x) { return EncodeR8G8B8A8_UNORM(EncodeSRGB(x)); }
 uint EncodeR8G8B8A8_UNORM_SRGB(float3 x, float a = 1.0) { return EncodeR8G8B8A8_UNORM_SRGB(float4(x, a)); }

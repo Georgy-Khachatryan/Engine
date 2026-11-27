@@ -3,6 +3,10 @@
 #include "GraphicsApi/RecordContext.h"
 #include "GraphicsApi/AsyncTransferQueue.h"
 
+#define STBI_WRITE_NO_STDIO
+#define STB_IMAGE_WRITE_IMPLEMENTATION
+#include <SDK/stb/stb_image_write.h>
+
 static void BuildParametricSphere(StackAllocator* alloc, Array<float4>& result_vertices, Array<uint3>& result_triangles) {
 	ProfilerScope("BuildParametricSphere");
 	
@@ -358,3 +362,62 @@ void DebugReadbackRenderPass::RecordPass(RecordContext* record_context) {
 	CmdDispatch(record_context);
 }
 
+void DebugScreenshotReadbackRenderPass::CreatePipelines(PipelineLibrary* lib) {
+	pipeline_id = CreateComputePipeline(lib, DebugVisualizationShadersID, DebugVisualizationShaders::DebugScreenshot);
+}
+
+void DebugScreenshotReadbackRenderPass::RecordPass(RecordContext* record_context) {
+	if (state->readback_state == ScreenshotReadbackState::TakeScreenshot) {
+		auto render_target_size = GetTextureSize(record_context, render_target_id);
+		
+		state->readback_buffer_size = (u32)render_target_size.x * render_target_size.y * sizeof(u32);
+		state->readback_buffer = CreateBufferResource(record_context->context, state->readback_buffer_size, CreateResourceFlags::Readback | CreateResourceFlags::UAV, &state->readback_buffer_cpu_address);
+		
+		state->wait_index = record_context->frame_index + number_of_frames_in_flight;
+		state->readback_state = ScreenshotReadbackState::WaitForGpuCopy;
+		state->render_target_size = uint2(render_target_size);
+		
+		auto readback_buffer_resource_id = record_context->resource_table->AddTransient(state->readback_buffer, state->readback_buffer_size);
+		
+		auto& descriptor_table = AllocateDescriptorTable(record_context, root_signature.descriptor_table);
+		descriptor_table.scene_radiance.Bind(render_target_id);
+		descriptor_table.readback_buffer.Bind(readback_buffer_resource_id, state->readback_buffer_size);
+		
+		CmdSetRootSignature(record_context, root_signature);
+		CmdSetPipelineState(record_context, pipeline_id);
+		
+		CmdSetRootArgument(record_context, root_signature.constants, { (u32)render_target_size.x * sizeof(u32) });
+		CmdSetRootArgument(record_context, root_signature.descriptor_table, descriptor_table);
+		
+		CmdDispatch(record_context, DivideAndRoundUp(uint2(render_target_size), 16u));
+	}
+	
+	if (state->readback_state == ScreenshotReadbackState::WaitForGpuCopy && state->wait_index <= record_context->frame_index) {
+		auto* alloc = record_context->alloc;
+		TempAllocationScope(alloc);
+		
+		auto file = SystemOpenFile(alloc, StringFormat(alloc, "./Build/Screenshots/%..png"_sl, (void*)state->file_guid), OpenFileFlags::Write);
+		if (file.handle != nullptr) {
+			// TODO: Pass in stack allocator.
+			s32 result_png_size = 0;
+			auto* result_png = stbi_write_png_to_mem(
+				state->readback_buffer_cpu_address,
+				state->render_target_size.x * sizeof(u32),
+				state->render_target_size.x,
+				state->render_target_size.y,
+				sizeof(u32),
+				&result_png_size
+			);
+			
+			if (result_png != nullptr) {
+				SystemWriteFile(file, result_png, result_png_size, 0);
+				STBIW_FREE(result_png);
+			}
+			
+			SystemCloseFile(file);
+		}
+		
+		ReleaseBufferResource(record_context->context, state->readback_buffer);
+		*state = {};
+	}
+}

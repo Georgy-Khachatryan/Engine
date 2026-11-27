@@ -1860,6 +1860,7 @@ NOTES(Meta::ShaderName{ "DebugVisualization.hlsl"_sl })
 enum struct DebugVisualizationShaders : u32 {
 	DebugVisualization = 1u << 0,
 	DebugReadback      = 1u << 1,
+	DebugScreenshot    = 1u << 2,
 };
 SHADER_DEFINITION_GENERATED_CODE(DebugVisualizationShaders);
 
@@ -1911,6 +1912,30 @@ struct DebugReadbackRenderPass {
 	
 	struct RootSignature : HLSL::BaseRootSignature {
 		HLSL::ConstantBuffer<SceneConstants> scene;
+		HLSL::DescriptorTable<Descriptors> descriptor_table;
+	};
+	
+	inline static PipelineID pipeline_id;
+};
+
+NOTES(Meta::RenderPass{})
+struct DebugScreenshotReadbackRenderPass {
+	RENDER_PASS_GENERATED_CODE();
+	
+	VirtualResourceID render_target_id = VirtualResourceID::None;
+	SceneOutputScreenshotState* state = nullptr;
+	
+	struct Descriptors : HLSL::BaseDescriptorTable {
+		HLSL::Texture2D<float4> scene_radiance;
+		HLSL::RWByteBuffer      readback_buffer;
+	};
+	
+	struct RootSignature : HLSL::BaseRootSignature {
+		struct PushConstants {
+			u32 row_pitch = 0;
+		};
+		
+		HLSL::PushConstantBuffer<PushConstants> constants;
 		HLSL::DescriptorTable<Descriptors> descriptor_table;
 	};
 	
