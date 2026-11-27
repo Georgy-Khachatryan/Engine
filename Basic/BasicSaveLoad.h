@@ -164,7 +164,7 @@ void SaveLoad(SaveLoadBuffer& buffer, FixedCapacityArray<T, fixed_capacity>& arr
 	SaveLoad(buffer, count);
 	
 	if (buffer.direction == SaveLoadDirection::Loading) {
-		DebugAssert(count < fixed_capacity, "Loading array that overflows fixed capacity. (%/%).", count, fixed_capacity);
+		DebugAssert(count <= fixed_capacity, "Loading array that overflows fixed capacity. (%/%).", count, fixed_capacity);
 		
 		array = {};
 		array.count = count;

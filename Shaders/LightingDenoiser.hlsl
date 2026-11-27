@@ -256,8 +256,14 @@ void MainCS(uint2 group_id : SV_GroupID, uint thread_index : SV_GroupIndex) {
 	float3 average_radiance_d = 0.0;
 	float2 weight_sum         = 0.0;
 	if (enable_spatial_filtering) {
+		average_radiance_s = ToneMap(denoiser_radiance_history_s_1[thread_id]);
+		average_radiance_d = ToneMap(denoiser_radiance_history_d_1[thread_id]);
+		weight_sum         = 1.0;
+		
 		s32 radius = (s32)lerp(min_blur_radius, max_blur_radius, disocclusion_weight);
 		for (s32 i = -radius; i <= radius; i += 1) {
+			if (i == 0) continue;
+			
 			s32 x = constants.pass_index == 0 ? 0 : i;
 			s32 y = constants.pass_index == 0 ? i : 0;
 			
@@ -273,10 +279,19 @@ void MainCS(uint2 group_id : SV_GroupID, uint thread_index : SV_GroupIndex) {
 			
 			bool is_disocclusion =
 				abs(dot(view_space_position - sample_view_space_position, view_space_normal)) > 0.005 * view_space_position.z ||
-				dot(sample_world_space_normal, world_space_normal) < 0.975 ||
 				any(sample_uv <  0.0) ||
 				any(sample_uv >= 1.0) ||
 				sample_depth == 0.0;
+			
+			{
+				float cos_angle = dot(sample_world_space_normal, world_space_normal);
+				
+				// We only need an approximation near 1 (in 0 to 5 degree range).
+				float acos_approximate = sqrt(max(2.0 - cos_angle * 2.0, 0.0));
+				// float acos_approximate = acos(clamp(cos_angle, -1.0, +1.0));
+				
+				gaussian_weight *= smoothstep(PI * (5.0 / 180.0), 0.0, acos_approximate);
+			}
 			
 			if (standard_deviation_s > 0.0 || standard_deviation_d > 0.0) {
 				float sharpness = 8.0 * saturate(history_frame_count / blur_frame_count);
@@ -295,7 +310,7 @@ void MainCS(uint2 group_id : SV_GroupID, uint thread_index : SV_GroupIndex) {
 	float3 sample_s = 0.0;
 	float3 sample_d = 0.0;
 	
-	if (all(weight_sum > 0.0) && enable_spatial_filtering) {
+	if (enable_spatial_filtering) {
 		sample_s = InverseToneMap(average_radiance_s * rcp(weight_sum.x));
 		sample_d = InverseToneMap(average_radiance_d * rcp(weight_sum.y));
 	} else if (constants.pass_index == 1) {
