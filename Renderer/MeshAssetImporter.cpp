@@ -49,6 +49,7 @@ struct SourceMeshVertex {
 	float3 position;
 	float3 normal;
 	float3 tangent;
+	float  bitangent_sign = 1.f;
 	float2 texcoord;
 };
 
@@ -110,6 +111,8 @@ MeshImportResult ImportMeshFile(StackAllocator* alloc, ThreadPool* thread_pool, 
 	Array<u32> geometry_triangle_counts;
 	ArrayResizeMemset(geometry_triangle_counts, alloc, Math::Max(scene->materials.count, 1ull));
 	
+	compile_const bool import_vertex_tangents = true;
+	
 	u32 max_face_triangles = 0;
 	u32 max_mesh_triangles = 0;
 	u32 max_result_triangles = 0;
@@ -119,7 +122,9 @@ MeshImportResult ImportMeshFile(StackAllocator* alloc, ThreadPool* thread_pool, 
 		max_mesh_triangles = Math::Max(max_mesh_triangles, (u32)mesh->num_triangles);
 		max_result_triangles += (u32)(mesh->num_triangles * mesh->instances.count);
 		
-		if (mesh->vertex_tangent.exists == false && mesh->vertex_uv.exists) {
+		bool has_vertex_tangents = import_vertex_tangents && mesh->vertex_tangent.exists && mesh->vertex_bitangent.exists;
+		bool has_vertex_texcoord = mesh->vertex_uv.exists;
+		if (has_vertex_tangents == false && has_vertex_texcoord) {
 			max_mesh_missing_tangents = Math::Max(max_mesh_missing_tangents, (u32)(mesh->num_triangles * 3));
 		}
 		
@@ -165,17 +170,19 @@ MeshImportResult ImportMeshFile(StackAllocator* alloc, ThreadPool* thread_pool, 
 		for (auto& part : mesh->material_parts) {
 			mesh_vertices.count = 0;
 			
-			bool has_vertex_tangents = mesh->vertex_tangent.exists;
+			bool has_vertex_tangents = import_vertex_tangents && mesh->vertex_tangent.exists && mesh->vertex_bitangent.exists;
 			bool has_vertex_texcoord = mesh->vertex_uv.exists;
 			for (u32 face_index : part.face_indices) {
 				face_indices.count = ufbx_triangulate_face(face_indices.data, face_indices.capacity, mesh, mesh->faces[face_index]) * 3;
 				
 				for (u32 index : face_indices) {
+					// Bitangent and texcoord V are negated because FBX uses bottom left texture coordinates, while we're using top left.
 					SourceMeshVertex vertex;
-					vertex.position = float3(mesh->vertex_position[index]);
-					vertex.normal   = float3(mesh->vertex_normal[index]);
-					vertex.tangent  = has_vertex_tangents ? float3(mesh->vertex_tangent[index]) : float3(0.f, 0.f, 0.f);
-					vertex.texcoord = has_vertex_texcoord ? float2(mesh->vertex_uv[index].x, 1.f - mesh->vertex_uv[index].y) : float2(0.f, 0.f);
+					vertex.position       = float3(mesh->vertex_position[index]);
+					vertex.normal         = float3(mesh->vertex_normal[index]);
+					vertex.tangent        = has_vertex_tangents ? float3(mesh->vertex_tangent[index]) : float3(0.f, 0.f, 0.f);
+					vertex.bitangent_sign = has_vertex_tangents ? (Math::Dot(Math::Cross(vertex.normal, vertex.tangent), float3(mesh->vertex_bitangent[index])) > 0.f ? -1.f : 1.f) : -1.f;
+					vertex.texcoord       = has_vertex_texcoord ? float2(mesh->vertex_uv[index].x, 1.f - mesh->vertex_uv[index].y) : float2(0.f, 0.f);
 					ArrayAppend(mesh_vertices, vertex);
 				}
 			}
@@ -201,8 +208,8 @@ MeshImportResult ImportMeshFile(StackAllocator* alloc, ThreadPool* thread_pool, 
 				);
 				
 				for (u32 i = 0; i < mesh_vertices.count; i += 1) {
-					// TODO: Use correct bitangent sign.
-					mesh_vertices[i].tangent = mesh_missing_tangents[i].xyz;
+					mesh_vertices[i].tangent        = mesh_missing_tangents[i].xyz;
+					mesh_vertices[i].bitangent_sign = mesh_missing_tangents[i].w;
 				}
 			}
 			
@@ -218,22 +225,26 @@ MeshImportResult ImportMeshFile(StackAllocator* alloc, ThreadPool* thread_pool, 
 				u32 material_index = part.index < instance->materials.count ? instance->materials[part.index]->typed_id : 0;
 				auto& geometry = geometry_descs[material_index];
 				
-				auto geometry_to_world          = LoadUfbxMatrix3x4(instance->geometry_to_world);
-				auto geometry_to_world_rotation = LoadUfbxMatrix3x3(ufbx_matrix_for_normals(&instance->geometry_to_world));
+				auto geometry_to_world_offset = float3(instance->geometry_to_world.m03, instance->geometry_to_world.m13, instance->geometry_to_world.m23);
+				auto geometry_to_world        = LoadUfbxMatrix3x3(instance->geometry_to_world);
+				auto geometry_to_world_normal = LoadUfbxMatrix3x3(ufbx_matrix_for_normals(&instance->geometry_to_world));
+				auto geometry_to_world_sign   = ufbx_matrix_determinant(&instance->geometry_to_world) >= 0.f ? 1.f : -1.f;
 				
 				u32 index_offset = (u32)geometry.vertices.count;
 				for (auto& vertex : mesh_vertices) {
-					auto normal  = geometry_to_world_rotation * vertex.normal;
-					auto tangent = geometry_to_world_rotation * vertex.tangent;
+					auto position = geometry_to_world        * vertex.position + geometry_to_world_offset;
+					auto normal   = geometry_to_world_normal * vertex.normal;
+					auto tangent  = geometry_to_world        * vertex.tangent;
 					
 					float normal_length  = Math::Length(normal);
 					float tangent_length = Math::Length(tangent);
 					
 					SourceMeshVertex instance_vertex;
-					instance_vertex.position = geometry_to_world * float4(vertex.position, 1.f);
-					instance_vertex.normal   = normal_length  > 0.f ? normal  / normal_length  : float3(0.f, 0.f, 1.f);
-					instance_vertex.tangent  = tangent_length > 0.f ? tangent / tangent_length : float3(0.f, 0.f, 1.f);
-					instance_vertex.texcoord = vertex.texcoord;
+					instance_vertex.position       = position;
+					instance_vertex.normal         = normal_length  > 0.f ? normal  * (1.f / normal_length)  : float3(0.f, 0.f, 1.f);
+					instance_vertex.tangent        = tangent_length > 0.f ? tangent * (1.f / tangent_length) : float3(0.f, 0.f, 1.f);
+					instance_vertex.bitangent_sign = vertex.bitangent_sign * geometry_to_world_sign;
+					instance_vertex.texcoord       = vertex.texcoord;
 					ArrayAppend(geometry.vertices, instance_vertex);
 				}
 				
@@ -282,7 +293,8 @@ MeshImportResult ImportMeshFile(StackAllocator* alloc, ThreadPool* thread_pool, 
 	float attribute_weights[MDT_MAX_ATTRIBUTE_STRIDE_DWORDS] = {};
 	attribute_weights[0] = attribute_weights[1] = attribute_weights[2] = 0.25f; // Normal
 	attribute_weights[3] = attribute_weights[4] = attribute_weights[5] = 0.05f; // Tangent
-	attribute_weights[6] = attribute_weights[7] = 0.25f;                        // Texcoord
+	attribute_weights[6]                                               = 0.01f; // Bitangent sign
+	attribute_weights[7] = attribute_weights[8]                        = 0.25f; // Texcoord
 	
 	MdtContinuousLodBuildInputs inputs = {};
 	inputs.mesh.geometry_descs      = mdt_geometry_descs.data;
@@ -291,14 +303,16 @@ MeshImportResult ImportMeshFile(StackAllocator* alloc, ThreadPool* thread_pool, 
 	inputs.mesh.geometric_weight    = 0.f;
 	inputs.mesh.attribute_weights   = attribute_weights;
 	inputs.mesh.normalize_vertex_attributes = [](float* attributes) {
-		auto normal  = *(float3*)(attributes + 0);
-		auto tangent = *(float3*)(attributes + 3);
+		auto& normal  = *(float3*)(attributes + 0);
+		auto& tangent = *(float3*)(attributes + 3);
+		auto& bitangent_sign = *(attributes + 6);
 		
 		float normal_length  = Math::Length(normal);
 		float tangent_length = Math::Length(tangent);
 		
-		if (normal_length  > 0.f) normal  = normal  * (1.f / normal_length);
-		if (tangent_length > 0.f) tangent = tangent * (1.f / tangent_length);
+		normal  = normal_length  > 0.f ? normal  * (1.f / normal_length)  : float3(0.f, 0.f, 1.f);
+		tangent = tangent_length > 0.f ? tangent * (1.f / tangent_length) : float3(0.f, 0.f, 1.f);
+		bitangent_sign = bitangent_sign >= 0.f ? 1.f : -1.f;
 	};
 	
 	inputs.meshlet_target_triangle_count = max_triangles_per_meshlet;
@@ -515,19 +529,11 @@ MeshImportResult ImportMeshFile(StackAllocator* alloc, ThreadPool* thread_pool, 
 				page_culling_data_offset += sizeof(culling_data);
 			}
 			
-			// Write header:
-			{
-				MeshletHeader meshlet_header;
-				meshlet_header.triangle_count  = triangle_count;
-				meshlet_header.vertex_count    = vertex_count;
-				meshlet_header.position_offset = position_offset * rcp_quantization_scale;
-				meshlet_header.rtas_offset     = u32_max;
-				meshlet_header.geometry_index  = src_meshlet.geometry_index;
-				meshlet_header.level_of_detail_index = level_of_detail_index;
-				
-				memcpy(page.data + page_meshlet_data_offset, &meshlet_header, sizeof(meshlet_header));
-				page_meshlet_data_offset += sizeof(meshlet_header);
-			}
+			// Skip header:
+			u64 meshlet_header_offset = page_meshlet_data_offset;
+			page_meshlet_data_offset += sizeof(MeshletHeader);
+			
+			float bitangent_sign = 0.f;
 			
 			// Write vertices:
 			for (u32 i = src_meshlet.begin_vertex_indices_index; i < src_meshlet.end_vertex_indices_index; i += 1) {
@@ -535,6 +541,8 @@ MeshImportResult ImportMeshFile(StackAllocator* alloc, ThreadPool* thread_pool, 
 				
 				auto octahedral_normal  = Math::EncodeOctahedralMap(src_vertex.normal);
 				auto octahedral_tangent = Math::EncodeOctahedralMap(src_vertex.tangent);
+				
+				bitangent_sign += src_vertex.bitangent_sign;
 				
 #if MESH_ASSET_OPTION_USE_FLOAT3_VERTEX_POSITION
 				float3 quantized_position = src_vertex.position;
@@ -561,19 +569,32 @@ MeshImportResult ImportMeshFile(StackAllocator* alloc, ThreadPool* thread_pool, 
 				page_meshlet_data_offset += triangle_count * sizeof(MdtMeshletTriangle);
 			}
 			
-			// Write page header:
+			// Write header:
 			{
-				MeshletPageHeader page_header;
-				page_header.meshlet_count        = meshlet_count;
-				page_header.total_triangle_count = total_triangle_count;
-				page_header.total_vertex_count   = total_vertex_count;
+				MeshletHeader meshlet_header;
+				meshlet_header.triangle_count  = triangle_count;
+				meshlet_header.vertex_count    = vertex_count;
+				meshlet_header.position_offset = position_offset * rcp_quantization_scale;
+				meshlet_header.rtas_offset     = u32_max;
+				meshlet_header.geometry_index  = src_meshlet.geometry_index;
+				meshlet_header.packed_data     = (level_of_detail_index << 8) | (bitangent_sign >= 0.f ? 0 : 1);
 				
-				memcpy(page.data, &page_header, sizeof(page_header));
+				memcpy(page.data + meshlet_header_offset, &meshlet_header, sizeof(meshlet_header));
 			}
 			
 			// Clear padding to zero:
 			memset(page.data + page_meshlet_data_offset, 0, AlignUp(page_meshlet_data_offset, 4) - page_meshlet_data_offset);
 			page_meshlet_data_offset = AlignUp(page_meshlet_data_offset, 4);
+		}
+		
+		// Write page header:
+		{
+			MeshletPageHeader page_header;
+			page_header.meshlet_count        = meshlet_count;
+			page_header.total_triangle_count = total_triangle_count;
+			page_header.total_vertex_count   = total_vertex_count;
+			
+			memcpy(page.data, &page_header, sizeof(page_header));
 		}
 		
 		// Clear padding to zero:

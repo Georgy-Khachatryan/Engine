@@ -63,7 +63,7 @@ void MainCS(uint2 group_id : SV_GroupID, uint thread_index : SV_GroupIndex) {
 	MaterialProperties properties = SampleMaterial(mesh_entity.material_table[meshlet.geometry_index], texcoord_stream);
 	gb_albedo_metalness[thread_id] = EncodeSRGB(float4(properties.albedo, properties.metalness));
 	
-	float3x3 tangent_to_model = ComputeTangentToOtherSpace(model_space_tangent, model_space_normal);
+	float3x3 tangent_to_model = ComputeTangentToOtherSpace(model_space_tangent, model_space_normal, meshlet.packed_data & 0x1);
 	float3x3 tangent_to_world = mul(QuatToRotationMatrix(model_to_world.rotation), tangent_to_model);
 	float3 world_space_normal = normalize(mul(tangent_to_world, properties.normal));
 	

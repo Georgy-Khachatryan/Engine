@@ -36,9 +36,8 @@ float3 DecodeMeshletVertexPosition(float3 position, GpuMeshAssetData mesh_asset,
 	return position;
 }
 
-// TODO: Pass in correct bitangent sign.
-float3x3 ComputeTangentToOtherSpace(float3 other_space_tangent, float3 other_space_normal, float bitangent_sign = -1.0) {
-	return transpose(float3x3(other_space_tangent, bitangent_sign * cross(other_space_normal, other_space_tangent), other_space_normal));
+float3x3 ComputeTangentToOtherSpace(float3 other_space_tangent, float3 other_space_normal, uint bitangent_sign) {
+	return transpose(float3x3(other_space_tangent, (bitangent_sign ? -1.0 : 1.0) * cross(other_space_normal, other_space_tangent), other_space_normal));
 }
 
 template<typename T>

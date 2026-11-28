@@ -46,7 +46,7 @@ struct MeshletHeader {
 	float3 position_offset;
 	u16 triangle_count = 0;
 	u16 vertex_count   = 0;
-	u16 level_of_detail_index = 0;
+	u16 packed_data    = 0;
 	u16 geometry_index = 0;
 	u32 rtas_offset    = 0;
 };

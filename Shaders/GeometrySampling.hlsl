@@ -37,7 +37,7 @@ MaterialProperties SampleMaterialFromHitResult(
 	
 	MaterialProperties properties = SampleMaterial(mesh_entity.material_table[meshlet.geometry_index], texcoord_stream);
 	
-	float3x3 tangent_to_model = ComputeTangentToOtherSpace(model_space_tangent, model_space_normal);
+	float3x3 tangent_to_model = ComputeTangentToOtherSpace(model_space_tangent, model_space_normal, meshlet.packed_data & 0x1);
 	float3x3 tangent_to_world = mul(QuatToRotationMatrix(model_to_world.rotation), tangent_to_model);
 	properties.normal = (float16x3)normalize(mul(tangent_to_world, properties.normal));
 	

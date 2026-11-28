@@ -108,7 +108,8 @@ void MainCS(uint2 group_id : SV_GroupID, uint thread_index : SV_GroupIndex) {
 			result = RandomColor(mesh_entity.material_table[meshlet.geometry_index]);
 			break;
 		} case DebugVisualizationMode::LevelOfDetail: {
-			result = PlasmaHeatMap(Pow2(1.0 - meshlet.level_of_detail_index * rcp(15.0)));
+			u32 level_of_detail_index = (meshlet.packed_data >> 8);
+			result = PlasmaHeatMap(Pow2(1.0 - level_of_detail_index * rcp(15.0)));
 			break;
 		} default: {
 			break;
