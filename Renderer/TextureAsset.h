@@ -19,10 +19,19 @@ enum struct TextureAssetTargetEncoding : u32 {
 };
 
 NOTES()
+enum struct TextureAssetSourceNormalConvention : u32 {
+	DirectX = 0, // Default, our native convention. Texcoord V axis is down.
+	OpenGL  = 1, // Texcoord V axis is up.
+	
+	Count
+};
+
+NOTES()
 struct TextureSourceData {
 	String filepath;
 	
 	TextureAssetTargetEncoding target_encoding = TextureAssetTargetEncoding::BC1_UNORM_SRGB;
+	TextureAssetSourceNormalConvention source_normal_convention = TextureAssetSourceNormalConvention::DirectX;
 };
 
 // No SaveLoad for tooling, TextureRuntimeDataLayout is part of the texture file and should be kept in sync with it (and not go through Undo/Redo).

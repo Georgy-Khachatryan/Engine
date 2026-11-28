@@ -673,6 +673,10 @@ static bool AssetComponentEntityView(StackAllocator* alloc, AssetEntitySystem& a
 			ImGui::Combo("", (s32*)&entity.texture_source_data->target_encoding, texture_asset_target_encoding_names, (s32)TextureAssetTargetEncoding::Count);
 			ImGui::EndTableItem();
 		}
+		
+		if (entity.texture_source_data->target_encoding == TextureAssetTargetEncoding::BC5_NORMAL_MAP) {
+			ImGui::TableCombo("Source Normal Convention", (s32*)&entity.texture_source_data->source_normal_convention, "DirectX\0OpenGL\0");
+		}
 	}
 	
 	if (entity.texture_runtime_data_layout) {

@@ -60,8 +60,13 @@ static void TextureEncodeBCx(ThreadPool* thread_pool, u8* mip_data, u8* mip_data
 }
 
 // Base address and row pitch must be aligned to at least 64 bytes. See EncodeHemiOctahedralMap for reference.
-static void TextureEncodeHemiOctahedralMap(u8* mip_data, uint2 mip_size, u32 mip_row_pitch) {
+static void TextureEncodeHemiOctahedralMap(u8* mip_data, uint2 mip_size, u32 mip_row_pitch, TextureAssetSourceNormalConvention source_normal_convention) {
 	ProfilerScope("TextureEncodeHemiOctahedralMap");
+	
+	u32 input_xor_mask = 0;
+	if (source_normal_convention == TextureAssetSourceNormalConvention::OpenGL) {
+		input_xor_mask = 0x0000FF00; // Flip Y axis to convert OpenGL to DirectX normal map convention.
+	}
 	
 	//
 	// Encoding time of a 4k texture with a full MIP chain:
@@ -78,12 +83,13 @@ static void TextureEncodeHemiOctahedralMap(u8* mip_data, uint2 mip_size, u32 mip
 	auto mask_low_u8 = _mm512_set1_epi32(0xFF);
 	auto mask_abs    = _mm512_castsi512_ps(_mm512_set1_epi32(0x7FFFFFFF));
 	auto one         = _mm512_set1_ps(1.f);
+	auto row_xor_mask = _mm512_set1_epi32(input_xor_mask);
 	
 	for (u32 y = 0; y < mip_size.y; y += 1) {
 		auto* src = mip_data + mip_row_pitch * y;
 		
 		for (u32 x = 0; x < mip_size.x; x += 16, src += 64) {
-			auto row = _mm512_load_epi32((__m512i*)src);
+			auto row = _mm512_xor_epi32(_mm512_load_epi32((__m512i*)src), row_xor_mask);
 			
 			// Decode [-1, +1] from 8 bit unorm and normalize:
 			auto xs = _mm512_fmsub_ps(_mm512_cvtepi32_ps(_mm512_and_epi32(mask_low_u8, row)), u8_to_float, one);
@@ -112,12 +118,13 @@ static void TextureEncodeHemiOctahedralMap(u8* mip_data, uint2 mip_size, u32 mip
 	auto mask_low_u8 = _mm256_set1_epi32(0xFF);
 	auto mask_abs    = _mm256_castsi256_ps(_mm256_set1_epi32(0x7FFFFFFF));
 	auto one         = _mm256_set1_ps(1.f);
+	auto row_xor_mask = _mm256_set1_epi32(input_xor_mask);
 	
 	for (u32 y = 0; y < mip_size.y; y += 1) {
 		auto* src = mip_data + mip_row_pitch * y;
 		
 		for (u32 x = 0; x < mip_size.x; x += 8, src += 32) {
-			auto row = _mm256_load_si256((__m256i*)src);
+			auto row = _mm256_xor_epi32(_mm256_load_si256((__m256i*)src), row_xor_mask);
 			
 			// Decode [-1, +1] from 8 bit unorm and normalize:
 			auto xs = _mm256_fmsub_ps(_mm256_cvtepi32_ps(_mm256_and_epi32(mask_low_u8, row)), u8_to_float, one);
@@ -149,7 +156,7 @@ static void TextureEncodeHemiOctahedralMap(u8* mip_data, uint2 mip_size, u32 mip
 		auto* src = mip_data + mip_row_pitch * y;
 		
 		for (u32 x = 0; x < mip_size.x; x += 1, src += 4) {
-			auto row = *(u32*)src;
+			auto row = *(u32*)src ^ input_xor_mask;
 			
 			// Decode [-1, +1] from 8 bit unorm and normalize:
 			auto xs = (float)((mask_low_u8 & row)) * u8_to_float - 1.f;
@@ -347,7 +354,7 @@ static TextureImportResult ImportTextureFileSTB(StackAllocator* alloc, ThreadPoo
 			auto mip_size = Math::Max(uint2(stb_image_size) >> mip_index, uint2(1u));
 			u32 mip_row_pitch = AlignUp(mip_size.x * stb_image_texel_size_bytes, texture_row_pitch_alignment);
 			
-			TextureEncodeHemiOctahedralMap(mips[mip_index], mip_size, mip_row_pitch);
+			TextureEncodeHemiOctahedralMap(mips[mip_index], mip_size, mip_row_pitch, source_data.source_normal_convention);
 		}
 	}
 	

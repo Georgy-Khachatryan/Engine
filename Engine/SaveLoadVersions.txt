@@ -623,6 +623,14 @@ struct TerrainMaskLayerSlopeRangeCpuSettings {
 	}
 }
 
+enum TextureAssetSourceNormalConvention {
+	/*Version*/ 0 u32 {
+		DirectX 0;
+		OpenGL 1;
+		Count 2;
+	}
+}
+
 enum TextureAssetTargetEncoding {
 	/*Version*/ 1 u32 {
 		BC1_UNORM_SRGB 0;
@@ -670,6 +678,11 @@ struct TextureSourceData {
 	/*Version*/ 3 {
 		filepath String 0;
 		target_encoding TextureAssetTargetEncoding 2;
+	}
+	/*Version*/ 4 {
+		filepath String 0;
+		target_encoding TextureAssetTargetEncoding 2;
+		source_normal_convention TextureAssetSourceNormalConvention 0;
 	}
 }
 
