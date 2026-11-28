@@ -9,6 +9,7 @@
 
 #include <SDK/ufbx/ufbx.h>
 #include <SDK/MeshDecimationTools/MeshDecimationTools.h>
+#include <SDK/Meshoptimizer/meshoptimizer.h>
 
 static float3x4 LoadUfbxMatrix3x4(const ufbx_matrix& m) {
 	float3x4 result;
@@ -112,10 +113,15 @@ MeshImportResult ImportMeshFile(StackAllocator* alloc, ThreadPool* thread_pool, 
 	u32 max_face_triangles = 0;
 	u32 max_mesh_triangles = 0;
 	u32 max_result_triangles = 0;
+	u32 max_mesh_missing_tangents = 0;
 	for (auto* mesh : scene->meshes) {
 		max_face_triangles = Math::Max(max_face_triangles, (u32)mesh->max_face_triangles);
 		max_mesh_triangles = Math::Max(max_mesh_triangles, (u32)mesh->num_triangles);
 		max_result_triangles += (u32)(mesh->num_triangles * mesh->instances.count);
+		
+		if (mesh->vertex_tangent.exists == false && mesh->vertex_uv.exists) {
+			max_mesh_missing_tangents = Math::Max(max_mesh_missing_tangents, (u32)(mesh->num_triangles * 3));
+		}
 		
 		u64 material_count = mesh->material_parts.count;
 		for (auto* instance : mesh->instances) {
@@ -147,10 +153,15 @@ MeshImportResult ImportMeshFile(StackAllocator* alloc, ThreadPool* thread_pool, 
 	Array<u32> mesh_indices;
 	ArrayResize(mesh_indices, alloc, max_mesh_triangles * 3);
 	
+	Array<float4> mesh_missing_tangents;
+	ArrayResize(mesh_missing_tangents, alloc, max_mesh_missing_tangents);
+	
 	for (auto* mesh : scene->meshes) {
 		for (auto& part : mesh->material_parts) {
 			mesh_vertices.count = 0;
 			
+			bool has_vertex_tangents = mesh->vertex_tangent.exists;
+			bool has_vertex_texcoord = mesh->vertex_uv.exists;
 			for (u32 face_index : part.face_indices) {
 				face_indices.count = ufbx_triangulate_face(face_indices.data, face_indices.capacity, mesh, mesh->faces[face_index]) * 3;
 				
@@ -158,8 +169,8 @@ MeshImportResult ImportMeshFile(StackAllocator* alloc, ThreadPool* thread_pool, 
 					SourceMeshVertex vertex;
 					vertex.position = float3(mesh->vertex_position[index]);
 					vertex.normal   = float3(mesh->vertex_normal[index]);
-					vertex.tangent  = mesh->vertex_tangent.exists ? float3(mesh->vertex_tangent[index]) : vertex.normal; // Fallback to normal so we have at least some sort of a valid vector.
-					vertex.texcoord = mesh->vertex_uv.exists ? float2(mesh->vertex_uv[index].x, 1.f - mesh->vertex_uv[index].y) : float2(0.f, 0.f);
+					vertex.tangent  = has_vertex_tangents ? float3(mesh->vertex_tangent[index]) : float3(0.f, 0.f, 0.f);
+					vertex.texcoord = has_vertex_texcoord ? float2(mesh->vertex_uv[index].x, 1.f - mesh->vertex_uv[index].y) : float2(0.f, 0.f);
 					ArrayAppend(mesh_vertices, vertex);
 				}
 			}
@@ -171,6 +182,30 @@ MeshImportResult ImportMeshFile(StackAllocator* alloc, ThreadPool* thread_pool, 
 			
 			mesh_indices.count  = mesh_vertices.count;
 			mesh_vertices.count = ufbx_generate_indices(&stream, 1, mesh_indices.data, mesh_indices.count, &options.temp_allocator, nullptr);
+			
+			if (has_vertex_tangents == false && has_vertex_texcoord) {
+				has_vertex_tangents = true;
+				
+				// TODO: Pass in a custom allocator.
+				meshopt_generateTangents(
+					(float*)mesh_missing_tangents.data,
+					mesh_indices.data,
+					mesh_indices.count,
+					&mesh_vertices.data->position.x,
+					mesh_vertices.count,
+					sizeof(SourceMeshVertex),
+					&mesh_vertices.data->normal.x,
+					sizeof(SourceMeshVertex),
+					&mesh_vertices.data->texcoord.x,
+					sizeof(SourceMeshVertex),
+					meshopt_TangentCompatible
+				);
+				
+				for (u32 i = 0; i < mesh_vertices.count; i += 1) {
+					// TODO: Use correct bitangent sign.
+					mesh_vertices[i].tangent = mesh_missing_tangents[i].xyz;
+				}
+			}
 			
 			for (auto* instance : mesh->instances) {
 				u32 material_index = part.index < instance->materials.count ? instance->materials[part.index]->typed_id : 0;
@@ -184,7 +219,7 @@ MeshImportResult ImportMeshFile(StackAllocator* alloc, ThreadPool* thread_pool, 
 					SourceMeshVertex instance_vertex;
 					instance_vertex.position = geometry_to_world * float4(vertex.position, 1.f);
 					instance_vertex.normal   = Math::Normalize(geometry_to_world_rotation * vertex.normal);
-					instance_vertex.tangent  = Math::Normalize(geometry_to_world_rotation * vertex.tangent);
+					instance_vertex.tangent  = has_vertex_tangents ? Math::Normalize(geometry_to_world_rotation * vertex.tangent) : float3(0.f, 0.f, 0.f);
 					instance_vertex.texcoord = vertex.texcoord;
 					ArrayAppend(geometry.vertices, instance_vertex);
 				}

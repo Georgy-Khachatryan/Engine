@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?> 
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <PreprocessorDefinitions>
+        MESHOPTIMIZER_NO_WRAPPERS;
+        %(PreprocessorDefinitions)
+      </PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  
+  <ItemGroup>
+    <ClCompile Include="$(SdkDir)meshoptimizer/tangentspace.cpp" />
+  </ItemGroup>
+  
+  <ItemGroup>
+    <ClInclude Include="$(SdkDir)meshoptimizer/meshoptimizer.h" />
+  </ItemGroup>
+  
+</Project>
