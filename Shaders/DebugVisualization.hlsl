@@ -2,13 +2,19 @@
 
 #if defined(DEBUG_VISUALIZATION)
 #include "Generated/MeshData.hlsl"
+#include "MeshletVertexDecoding.hlsl"
 
 compile_const u32 thread_group_size = 16;
+
+float4 TransformModelToClipSpace(MeshletVertex vertex, GpuTransform model_to_world, GpuMeshAssetData mesh_asset, MeshletHeader meshlet, float3x4 world_to_view, float4 view_to_clip_coef) {
+	float3 model_space_position = DecodeMeshletVertexPosition(vertex.position, mesh_asset, meshlet);
+	return TransformModelToClipSpace(model_space_position, model_to_world, world_to_view, view_to_clip_coef);
+}
 
 [ThreadGroupSize(thread_group_size * thread_group_size, 1, 1)]
 void MainCS(uint2 group_id : SV_GroupID, uint thread_index : SV_GroupIndex) {
 	uint2  thread_id = group_id * thread_group_size + MortonDecode(thread_index);
-	float2 thread_uv = (thread_id + 0.5) * scene.inv_render_target_size;
+	float2 thread_uv = (thread_id + 0.5 - scene.jitter_offset_pixels) * scene.inv_render_target_size;
 	
 	float3 result = 0.0;
 	float depth = depth_stencil[thread_id];
@@ -32,10 +38,13 @@ void MainCS(uint2 group_id : SV_GroupID, uint thread_index : SV_GroupIndex) {
 		result = PlasmaHeatMap(albedo_metalness.w);
 		break;
 	} case DebugVisualizationMode::Depth: {
-		float3 view_space_position = TransformScreenUvToViewSpace(thread_uv, depth, scene.clip_to_view_coef, scene.jitter_offset_ndc);
+		float3 view_space_position = TransformScreenUvToViewSpace(thread_uv, depth, scene.clip_to_view_coef);
 		result = PlasmaHeatMap(sin(log2(view_space_position.z) * TAU) * 0.5 + 0.5);
 		break;
-	} case DebugVisualizationMode::TriangleID:
+	} case DebugVisualizationMode::VertexNormal:
+	case DebugVisualizationMode::VertexTangent:
+	case DebugVisualizationMode::VertexTexcoord:
+	case DebugVisualizationMode::TriangleID:
 	case DebugVisualizationMode::MeshletID:
 	case DebugVisualizationMode::MeshEntityID:
 	case DebugVisualizationMode::GeometryID:
@@ -50,11 +59,40 @@ void MainCS(uint2 group_id : SV_GroupID, uint thread_index : SV_GroupIndex) {
 		u32 mesh_entity_index     = meshlet_instance.y;
 		u32 triangle_index        = (scene_primitive_id & 0x7F);
 		
-		MeshletHeader meshlet = mesh_asset_buffer.Load<MeshletHeader>(meshlet_header_offset);
 		GpuMeshEntityData mesh_entity = mesh_entity_data[mesh_entity_index];
+		GpuMeshAssetData  mesh_asset  = mesh_asset_data[mesh_entity.mesh_asset_index];
+		
+		MeshletHeader meshlet = mesh_asset_buffer.Load<MeshletHeader>(meshlet_header_offset);
+		MeshletBufferOffsets offsets = ComputeMeshletBufferOffsets(meshlet, meshlet_header_offset);
+		
+		uint3 indices = LoadMeshletIndexBuffer(mesh_asset_buffer, offsets.index_buffer_offset, triangle_index);
+		MeshletVertex v0 = LoadMeshletVertexBuffer(mesh_asset_buffer, offsets.vertex_buffer_offset, indices.x);
+		MeshletVertex v1 = LoadMeshletVertexBuffer(mesh_asset_buffer, offsets.vertex_buffer_offset, indices.y);
+		MeshletVertex v2 = LoadMeshletVertexBuffer(mesh_asset_buffer, offsets.vertex_buffer_offset, indices.z);
+		
+		GpuTransform model_to_world = mesh_transforms[mesh_entity_index];
+		float4 p0 = TransformModelToClipSpace(v0, model_to_world, mesh_asset, meshlet, scene.world_to_view, scene.view_to_clip_coef);
+		float4 p1 = TransformModelToClipSpace(v1, model_to_world, mesh_asset, meshlet, scene.world_to_view, scene.view_to_clip_coef);
+		float4 p2 = TransformModelToClipSpace(v2, model_to_world, mesh_asset, meshlet, scene.world_to_view, scene.view_to_clip_coef);
+		
+		BarycentricsWithDerivatives b = ComputeBarycentricsWithDerivatives(p0, p1, p2, ScreenUvToNdc(thread_uv), scene.inv_render_target_size);
 		
 		switch (constants.mode) {
-		case DebugVisualizationMode::TriangleID: {
+		case DebugVisualizationMode::VertexNormal: {
+			float3 model_space_normal = DecodeAndInterpolateUnitVector(b.barycentrics, v0.normal, v1.normal, v2.normal);
+			float3 world_space_normal = QuatMul(model_to_world.rotation, model_space_normal);
+			result = world_space_normal * 0.5 + 0.5;
+			break;
+		} case DebugVisualizationMode::VertexTangent: {
+			float3 model_space_tangent = DecodeAndInterpolateUnitVector(b.barycentrics, v0.tangent, v1.tangent, v2.tangent);
+			float3 world_space_tangent = QuatMul(model_to_world.rotation, model_space_tangent);
+			result = world_space_tangent * 0.5 + 0.5;
+			break;
+		} case DebugVisualizationMode::VertexTexcoord: {
+			float2 texcoord = BarycentricInterpolation<float2>(b.barycentrics, v0.texcoord, v1.texcoord, v2.texcoord);
+			result = float3(frac(texcoord), 0.0);
+			break;
+		} case DebugVisualizationMode::TriangleID: {
 			result = RandomColor(triangle_index);
 			break;
 		} case DebugVisualizationMode::MeshletID: {

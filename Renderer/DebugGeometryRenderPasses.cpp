@@ -401,7 +401,6 @@ void DebugScreenshotReadbackRenderPass::RecordPass(RecordContext* record_context
 		
 		auto file = SystemOpenFile(alloc, StringFormat(alloc, "./Build/Screenshots/%..png"_sl, (void*)state->file_guid), OpenFileFlags::Write);
 		if (file.handle != nullptr) {
-			// TODO: Pass in stack allocator.
 			s32 result_png_size = 0;
 			auto* result_png = stbi_write_png_to_mem(
 				state->readback_buffer_cpu_address,

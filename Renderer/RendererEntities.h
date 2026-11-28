@@ -326,18 +326,21 @@ struct AutomaticExposureHistogram {
 
 NOTES(Meta::HlslFile{ "DebugVisualizationData.hlsl"_sl })
 enum struct DebugVisualizationMode : u32 {
-	None          = 0,
-	Albedo        = 1,
-	Normal        = 2,
-	Roughness     = 3,
-	Metalness     = 4,
-	Depth         = 5,
-	TriangleID    = 6,
-	MeshletID     = 7,
-	MeshEntityID  = 8,
-	GeometryID    = 9,
-	MaterialID    = 10,
-	LevelOfDetail = 11,
+	None           = 0,
+	Albedo         = 1,
+	Normal         = 2,
+	Roughness      = 3,
+	Metalness      = 4,
+	Depth          = 5,
+	VertexNormal   = 6,
+	VertexTangent  = 7,
+	VertexTexcoord = 8,
+	TriangleID     = 9,
+	MeshletID      = 10,
+	MeshEntityID   = 11,
+	GeometryID     = 12,
+	MaterialID     = 13,
+	LevelOfDetail  = 14,
 	
 	Count
 };

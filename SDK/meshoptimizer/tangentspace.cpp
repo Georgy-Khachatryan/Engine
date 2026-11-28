@@ -567,7 +567,7 @@ static void smoothNormals(float* result, float* scratch, const unsigned int* gro
 
 } // namespace meshopt
 
-void meshopt_generateTangents(float* result, const unsigned int* indices, size_t index_count, const float* vertex_positions, size_t vertex_count, size_t vertex_positions_stride, const float* vertex_normals, size_t vertex_normals_stride, const float* vertex_uvs, size_t vertex_uvs_stride, unsigned int options)
+void meshopt_generateTangents(float* result, const unsigned int* indices, size_t index_count, const float* vertex_positions, size_t vertex_count, size_t vertex_positions_stride, const float* vertex_normals, size_t vertex_normals_stride, const float* vertex_uvs, size_t vertex_uvs_stride, unsigned int options, const meshopt_AllocatorCallbacks* allocator_callbacks)
 {
 	using namespace meshopt;
 
@@ -578,7 +578,7 @@ void meshopt_generateTangents(float* result, const unsigned int* indices, size_t
 	assert(vertex_uvs_stride >= 8 && vertex_uvs_stride <= 256);
 	assert(vertex_positions_stride % sizeof(float) == 0 && vertex_normals_stride % sizeof(float) == 0 && vertex_uvs_stride % sizeof(float) == 0);
 
-	meshopt_Allocator allocator;
+	meshopt_Allocator allocator(allocator_callbacks);
 
 	size_t face_count = index_count / 3;
 
@@ -650,7 +650,7 @@ void meshopt_generateTangents(float* result, const unsigned int* indices, size_t
 			memcpy(&result[i * 4], &result[size_t(groups[i]) * 4], sizeof(float) * 3); // .w was set per face earlier
 }
 
-void meshopt_generateNormals(float* result, const unsigned int* indices, size_t index_count, const float* vertex_positions, size_t vertex_count, size_t vertex_positions_stride, float crease_angle, float smoothing)
+void meshopt_generateNormals(float* result, const unsigned int* indices, size_t index_count, const float* vertex_positions, size_t vertex_count, size_t vertex_positions_stride, float crease_angle, float smoothing, const meshopt_AllocatorCallbacks* allocator_callbacks)
 {
 	using namespace meshopt;
 
@@ -661,7 +661,7 @@ void meshopt_generateNormals(float* result, const unsigned int* indices, size_t 
 	assert(crease_angle >= 0 && crease_angle <= 3.1415927f);
 	assert(smoothing >= 0);
 
-	meshopt_Allocator allocator;
+	meshopt_Allocator allocator(allocator_callbacks);
 
 	size_t face_count = index_count / 3;
 	float crease_cutoff = cosf(crease_angle);

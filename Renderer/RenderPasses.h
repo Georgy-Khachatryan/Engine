@@ -1876,6 +1876,8 @@ struct DebugVisualizationRenderPass {
 		HLSL::Texture2D<u32>                   visibility_buffer   = VirtualResourceID::VisibilityBuffer;
 		HLSL::Texture2D<float4>                gb_albedo_metalness = VirtualResourceID::GBufferAlbedoMetalness;
 		HLSL::Texture2D<float4>                gb_normal_roughness = VirtualResourceID::GBufferNormalRoughness;
+		HLSL::RegularBuffer<GpuTransform>      mesh_transforms     = VirtualResourceID::MeshEntityGpuTransform;
+		HLSL::RegularBuffer<GpuMeshAssetData>  mesh_asset_data     = VirtualResourceID::GpuMeshAssetData;
 		HLSL::RegularBuffer<GpuMeshEntityData> mesh_entity_data    = VirtualResourceID::GpuMeshEntityData;
 		HLSL::ByteBuffer                       mesh_asset_buffer   = VirtualResourceID::MeshAssetBuffer;
 		HLSL::RegularBuffer<uint2>             visible_meshlets    = VirtualResourceID::VisibleMeshlets;

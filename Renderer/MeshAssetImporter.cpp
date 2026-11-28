@@ -156,6 +156,11 @@ MeshImportResult ImportMeshFile(StackAllocator* alloc, ThreadPool* thread_pool, 
 	Array<float4> mesh_missing_tangents;
 	ArrayResize(mesh_missing_tangents, alloc, max_mesh_missing_tangents);
 	
+	meshopt_AllocatorCallbacks meshopt_allocator_callbacks;
+	meshopt_allocator_callbacks.allocate   = [](u64 size, void* user_data)-> void* { return ((StackAllocator*)user_data)->Allocate(size); };
+	meshopt_allocator_callbacks.deallocate = [](void* memory, void* user_data)-> void {};
+	meshopt_allocator_callbacks.user_data  = alloc;
+	
 	for (auto* mesh : scene->meshes) {
 		for (auto& part : mesh->material_parts) {
 			mesh_vertices.count = 0;
@@ -175,22 +180,15 @@ MeshImportResult ImportMeshFile(StackAllocator* alloc, ThreadPool* thread_pool, 
 				}
 			}
 			
-			ufbx_vertex_stream stream;
-			stream.data         = mesh_vertices.data;
-			stream.vertex_count = mesh_vertices.count;
-			stream.vertex_size  = sizeof(SourceMeshVertex);
-			
-			mesh_indices.count  = mesh_vertices.count;
-			mesh_vertices.count = ufbx_generate_indices(&stream, 1, mesh_indices.data, mesh_indices.count, &options.temp_allocator, nullptr);
-			
 			if (has_vertex_tangents == false && has_vertex_texcoord) {
 				has_vertex_tangents = true;
 				
-				// TODO: Pass in a custom allocator.
+				TempAllocationScope(alloc);
+				
 				meshopt_generateTangents(
 					(float*)mesh_missing_tangents.data,
-					mesh_indices.data,
-					mesh_indices.count,
+					nullptr,
+					mesh_vertices.count,
 					&mesh_vertices.data->position.x,
 					mesh_vertices.count,
 					sizeof(SourceMeshVertex),
@@ -198,7 +196,8 @@ MeshImportResult ImportMeshFile(StackAllocator* alloc, ThreadPool* thread_pool, 
 					sizeof(SourceMeshVertex),
 					&mesh_vertices.data->texcoord.x,
 					sizeof(SourceMeshVertex),
-					meshopt_TangentCompatible
+					meshopt_TangentCompatible,
+					&meshopt_allocator_callbacks
 				);
 				
 				for (u32 i = 0; i < mesh_vertices.count; i += 1) {
@@ -206,6 +205,14 @@ MeshImportResult ImportMeshFile(StackAllocator* alloc, ThreadPool* thread_pool, 
 					mesh_vertices[i].tangent = mesh_missing_tangents[i].xyz;
 				}
 			}
+			
+			ufbx_vertex_stream stream;
+			stream.data         = mesh_vertices.data;
+			stream.vertex_count = mesh_vertices.count;
+			stream.vertex_size  = sizeof(SourceMeshVertex);
+			
+			mesh_indices.count  = mesh_vertices.count;
+			mesh_vertices.count = ufbx_generate_indices(&stream, 1, mesh_indices.data, mesh_indices.count, &options.temp_allocator, nullptr);
 			
 			for (auto* instance : mesh->instances) {
 				u32 material_index = part.index < instance->materials.count ? instance->materials[part.index]->typed_id : 0;
@@ -216,10 +223,16 @@ MeshImportResult ImportMeshFile(StackAllocator* alloc, ThreadPool* thread_pool, 
 				
 				u32 index_offset = (u32)geometry.vertices.count;
 				for (auto& vertex : mesh_vertices) {
+					auto normal  = geometry_to_world_rotation * vertex.normal;
+					auto tangent = geometry_to_world_rotation * vertex.tangent;
+					
+					float normal_length  = Math::Length(normal);
+					float tangent_length = Math::Length(tangent);
+					
 					SourceMeshVertex instance_vertex;
 					instance_vertex.position = geometry_to_world * float4(vertex.position, 1.f);
-					instance_vertex.normal   = Math::Normalize(geometry_to_world_rotation * vertex.normal);
-					instance_vertex.tangent  = has_vertex_tangents ? Math::Normalize(geometry_to_world_rotation * vertex.tangent) : float3(0.f, 0.f, 0.f);
+					instance_vertex.normal   = normal_length  > 0.f ? normal  / normal_length  : float3(0.f, 0.f, 1.f);
+					instance_vertex.tangent  = tangent_length > 0.f ? tangent / tangent_length : float3(0.f, 0.f, 1.f);
 					instance_vertex.texcoord = vertex.texcoord;
 					ArrayAppend(geometry.vertices, instance_vertex);
 				}
