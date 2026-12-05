@@ -525,10 +525,12 @@ static void CmdCopyBufferToTextureD3D12(CmdCopyBufferToTexturePacket* packet, ID
 }
 
 static void CmdCopyBufferToBufferD3D12(CmdCopyBufferToBufferPacket* packet, ID3D12GraphicsCommandList7* command_list, ArrayView<VirtualResource> resources) {
-	auto& src_resource = resources[(u32)packet->src_gpu_address.resource_id];
-	auto& dst_resource = resources[(u32)packet->dst_gpu_address.resource_id];
+	auto& src_resource = resources[(u32)packet->src_resource_id];
+	auto& dst_resource = resources[(u32)packet->dst_resource_id];
 	
-	command_list->CopyBufferRegion(dst_resource.buffer.resource.d3d12, packet->dst_gpu_address.offset, src_resource.buffer.resource.d3d12, packet->src_gpu_address.offset, packet->size);
+	for (auto& command : packet->commands) {
+		command_list->CopyBufferRegion(dst_resource.buffer.resource.d3d12, command.dst_offset, src_resource.buffer.resource.d3d12, command.src_offset, command.size);
+	}
 }
 
 static void CmdSetRootSignatureD3D12(CmdSetRootSignaturePacket* packet, ID3D12GraphicsCommandList7* command_list, GraphicsContextD3D12* context) {

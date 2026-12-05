@@ -70,19 +70,29 @@ struct NumaHeapAllocator : HeapAllocatorBase<NumaHeapAllocatorBlock> {
 	u32* unused_block_indices = nullptr;
 	u32 unused_block_count = 0;
 	u32 max_allocation_count = 0;
+	u32 base_offset = 0;
 	
 	NumaHeapAllocation Allocate(u64 size);
 	void ReallocateShrink(NumaHeapAllocation allocation, u64 new_size);
 	void Deallocate(NumaHeapAllocation allocation);
 	
-	void CompactMemoryBlocks(StackAllocator* alloc, Array<NumaMemoryMoveCommand>& move_commands);
+	void CompactMemoryBlocks(StackAllocator* alloc, Array<NumaMemoryMoveCommand>* move_commands, Array<NumaHeapAllocation>* deallocated_moved_ranges, void* user_data, bool (*can_move_allocation)(void* user_data, const NumaMemoryMoveCommand& command));
+	
+	template<typename Lambda>
+	void CompactMemoryBlocks(StackAllocator* alloc, Array<NumaMemoryMoveCommand>* move_commands, Array<NumaHeapAllocation>* deallocated_moved_ranges, Lambda&& lambda) {
+		CompactMemoryBlocks(alloc, move_commands, deallocated_moved_ranges, &lambda, [](void* user_data, const NumaMemoryMoveCommand& command)-> bool {
+			auto& lambda = *(Lambda*)user_data;
+			return lambda(command);
+		});
+	}
+	
 	float ComputeFragmentation();
 	
-	u64 GetMemoryBlockOffset(NumaHeapAllocation allocation);
-	u64 GetMemoryBlockSize(NumaHeapAllocation allocation);
+	u32 GetMemoryBlockOffset(NumaHeapAllocation allocation);
+	u32 GetMemoryBlockSize(NumaHeapAllocation allocation);
 };
 
-NumaHeapAllocator CreateNumaHeapAllocator(StackAllocator* alloc, u32 max_allocation_count, u32 reserved_size);
+NumaHeapAllocator CreateNumaHeapAllocator(StackAllocator* alloc, u32 max_allocation_count, u32 reserved_size, u32 base_offset = 0);
 void ResetNumaHeapAllocator(NumaHeapAllocator& heap);
 
 

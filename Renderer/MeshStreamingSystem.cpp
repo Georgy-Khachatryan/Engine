@@ -28,15 +28,26 @@ struct MeshDeallocationCandidate {
 	u32 runtime_mesh_index = 0;
 };
 
+struct MeshAllocationMovedRange {
+	NumaHeapAllocation allocation;
+	u64 wait_index = 0;
+};
+
 struct MeshStreamingSystem {
 	NumaHeapAllocator heap;
 	u64 total_allocated_size = 0;
+	Array<u32> heap_index_to_runtime_mesh_index;
 	
 	Array<MeshAssetRuntimeData> runtime_meshes;
 	Array<u32> free_mesh_indices;
+	
+	Array<MeshAllocationMovedRange> moved_ranges;
+	
+	MeshStreamingCommands mesh_streaming_commands;
 };
 
 compile_const u32 max_runtime_mesh_asset_count = 1024;
+compile_const u32 mesh_asset_base_allocation_offset = MeshletPageHeader::page_size * MeshletPageHeader::runtime_page_count;
 
 MeshStreamingSystem* CreateMeshStreamingSystem(StackAllocator* alloc, u64 buffer_size) {
 	auto* system = NewFromAlloc(alloc, MeshStreamingSystem);
@@ -48,7 +59,11 @@ MeshStreamingSystem* CreateMeshStreamingSystem(StackAllocator* alloc, u64 buffer
 		ArrayAppend(system->free_mesh_indices, max_runtime_mesh_asset_count - i - 1);
 	}
 	
-	system->heap = CreateNumaHeapAllocator(alloc, max_runtime_mesh_asset_count * 2, (u32)buffer_size);
+	
+	system->heap = CreateNumaHeapAllocator(alloc, max_runtime_mesh_asset_count * 2, (u32)buffer_size, mesh_asset_base_allocation_offset);
+	ArrayResizeMemset(system->heap_index_to_runtime_mesh_index, alloc, max_runtime_mesh_asset_count * 2, 0xFF);
+	
+	ArrayReserve(system->moved_ranges, alloc, max_runtime_mesh_asset_count * 2);
 	
 	return system;
 }
@@ -111,8 +126,16 @@ void UpdateMeshStreamingSystem(MeshStreamingSystem* system, AsyncTransferQueue* 
 	u64 current_frame_index = record_context->frame_index;
 	u64 completed_file_read_index = CompletedGpuAsyncTransferIndex(async_transfer_queue);
 	
-	compile_const u32 base_allocation_offset = MeshletPageHeader::page_size * MeshletPageHeader::runtime_page_count;
-	u64 buffer_size = mesh_asset_buffer.buffer.size - base_allocation_offset;
+	u64 buffer_size = mesh_asset_buffer.buffer.size - mesh_asset_base_allocation_offset;
+	
+	for (u32 i = 0; i < system->moved_ranges.count;) {
+		if (IsWaitComplete(system->moved_ranges[i].wait_index, current_frame_index, completed_file_read_index)) {
+			system->heap.Deallocate(system->moved_ranges[i].allocation);
+			ArrayEraseSwapLast(system->moved_ranges, i);
+		} else {
+			i += 1;
+		}
+	}
 	
 	// Update mesh states:
 	for (u32 runtime_mesh_index = 0; runtime_mesh_index < runtime_meshes.count; runtime_mesh_index += 1) {
@@ -123,7 +146,7 @@ void UpdateMeshStreamingSystem(MeshStreamingSystem* system, AsyncTransferQueue* 
 			mesh.wait_index = 0;
 			
 			auto& allocation = streams.allocation[mesh.mesh_asset_index];
-			allocation.offset = (u32)(system->heap.GetMemoryBlockOffset(mesh.allocation) + base_allocation_offset);
+			allocation.offset = system->heap.GetMemoryBlockOffset(mesh.allocation);
 			
 			BitArraySetBit(entity_array->dirty_mask, mesh.mesh_asset_index);
 		}
@@ -132,6 +155,7 @@ void UpdateMeshStreamingSystem(MeshStreamingSystem* system, AsyncTransferQueue* 
 			if (IsWaitComplete(mesh.wait_index, current_frame_index, completed_file_read_index)) {
 				system->total_allocated_size -= system->heap.GetMemoryBlockSize(mesh.allocation);
 				system->heap.Deallocate(mesh.allocation);
+				system->heap_index_to_runtime_mesh_index[mesh.allocation.index] = u32_max;
 				
 				mesh = {};
 				ArrayAppend(free_mesh_indices, runtime_mesh_index);
@@ -189,12 +213,13 @@ void UpdateMeshStreamingSystem(MeshStreamingSystem* system, AsyncTransferQueue* 
 			if (mesh.state == MeshRuntimeState::Allocate) {
 				auto heap_allocation = system->heap.Allocate(mesh_size);
 				if (heap_allocation.index != u32_max) {
+					system->heap_index_to_runtime_mesh_index[heap_allocation.index] = runtime_mesh_index;
 					system->total_allocated_size += system->heap.GetMemoryBlockSize(heap_allocation);
 					
 					u64 file_read_index = AsyncCopyFileToBuffer(
 						async_transfer_queue,
 						mesh_asset_buffer.buffer.resource,
-						system->heap.GetMemoryBlockOffset(heap_allocation) + base_allocation_offset,
+						system->heap.GetMemoryBlockOffset(heap_allocation),
 						mesh_asset_buffer.buffer.size,
 						streams.runtime_file[mesh_asset_index].file,
 						layout.page_count * MeshletPageHeader::page_size,
@@ -256,6 +281,40 @@ void UpdateMeshStreamingSystem(MeshStreamingSystem* system, AsyncTransferQueue* 
 			BitArraySetBit(entity_array->dirty_mask, mesh.mesh_asset_index);
 		}
 	}
+	
+	
+	u32 streaming_scratch_buffer_size = GetBufferSize(record_context, VirtualResourceID::StreamingScratchBuffer);
+	u32 move_commands_scratch_size = 0;
+	
+	Array<NumaMemoryMoveCommand> move_commands;
+	Array<NumaHeapAllocation>    deallocated_moved_ranges;
+	system->heap.CompactMemoryBlocks(alloc, &move_commands, &deallocated_moved_ranges, [&](const NumaMemoryMoveCommand& command)-> bool {
+		u32 runtime_mesh_index = system->heap_index_to_runtime_mesh_index[command.allocation.index];
+		if (runtime_mesh_index == u32_max) return false;
+		
+		auto& mesh = runtime_meshes[runtime_mesh_index];
+		if (mesh.state != MeshRuntimeState::Ready) return false;
+		
+		if (move_commands_scratch_size + command.size > streaming_scratch_buffer_size) return false;
+		move_commands_scratch_size += command.size;
+		
+		auto& allocation = streams.allocation[mesh.mesh_asset_index];
+		allocation.offset = command.new_offset;
+		
+		BitArraySetBit(entity_array->dirty_mask, mesh.mesh_asset_index);
+		
+		return true;
+	});
+	
+	for (auto moved_range : deallocated_moved_ranges) {
+		ArrayAppend(system->moved_ranges, { moved_range, EncodeGpuFrameWaitIndex(current_frame_index) });
+	}
+	
+	system->mesh_streaming_commands.move_commands = move_commands;
+}
+
+MeshStreamingCommands GetMeshStreamingCommands(MeshStreamingSystem* system) {
+	return system->mesh_streaming_commands;
 }
 
 static void InvalidateMeshStreaming(MeshStreamingSystem* system, RecordContext* record_context, EntityTypeArray* entity_array, MeshAssetType streams, u32 mesh_asset_index) {

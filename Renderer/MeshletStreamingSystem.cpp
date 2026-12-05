@@ -223,7 +223,7 @@ void UpdateMeshletStreamingSystem(MeshletStreamingSystem* system, AsyncTransferQ
 					
 					system->rtas_allocation_index_to_page_index[allocation.index] = runtime_page_index;
 					
-					inputs.meshlet_rtas       = GpuAddress(VirtualResourceID::MeshletRtasBuffer,      (u32)system->rtas_heap.GetMemoryBlockOffset(allocation));
+					inputs.meshlet_rtas       = GpuAddress(VirtualResourceID::MeshletRtasBuffer,      system->rtas_heap.GetMemoryBlockOffset(allocation));
 					inputs.dst_meshlet_descs  = GpuAddress(VirtualResourceID::StreamingScratchBuffer, meshlet_rtas_scratch_offset);
 					inputs.indirect_arguments = GpuAddress(VirtualResourceID::StreamingScratchBuffer, meshlet_rtas_scratch_offset + meshlet_descs_scratch_size);
 					inputs.scratch_data       = GpuAddress(VirtualResourceID::StreamingScratchBuffer, meshlet_rtas_scratch_offset + meshlet_descs_scratch_size + indirect_arguments_scratch_size);
@@ -412,16 +412,12 @@ void UpdateMeshletStreamingSystem(MeshletStreamingSystem* system, AsyncTransferQ
 	}
 	
 	
-	Array<NumaMemoryMoveCommand> move_commands;
-	system->rtas_heap.CompactMemoryBlocks(alloc, move_commands);
-	
-	Array<MeshletRtasMoveCommand> compaction_move_commands;
-	ArrayReserve(compaction_move_commands, alloc, move_commands.count);
-	
 	MoveInputsMeshletRTAS compaction_move_inputs;
 	compaction_move_inputs.limits.result_type = IndirectRtasResultType::Explicit;
+	u32 meshlet_move_descs_scratch_size = 0;
 	
-	for (auto& command : move_commands) {
+	Array<MeshletRtasMoveCommand> compaction_move_commands;
+	system->rtas_heap.CompactMemoryBlocks(nullptr, nullptr, nullptr, [&](const NumaMemoryMoveCommand& command)-> bool {
 		u32 runtime_page_index = system->rtas_allocation_index_to_page_index[command.allocation.index];
 		
 		// States before BuildRTAS don't have a RTAS allocation and shouldn't end up here. Pages in PageOut state are
@@ -430,26 +426,30 @@ void UpdateMeshletStreamingSystem(MeshletStreamingSystem* system, AsyncTransferQ
 		auto& page = runtime_pages[runtime_page_index];
 		DebugAssert(page.state == MeshletRuntimePageState::BuildRTAS || page.state == MeshletRuntimePageState::Ready, "Cannot move meshlet RTAS page in state '%'.", (u32)page.state);
 		
-		compaction_move_inputs.limits.max_meshlet_count   += page.page_header.meshlet_count;
-		compaction_move_inputs.limits.rtas_max_size_bytes += command.size;
+		auto candidate_compaction_move_inputs = compaction_move_inputs;
+		candidate_compaction_move_inputs.limits.max_meshlet_count   += page.page_header.meshlet_count;
+		candidate_compaction_move_inputs.limits.rtas_max_size_bytes += command.size;
+		
+		auto move_requirements = GetMeshletRtasMemoryRequirements(record_context->context, candidate_compaction_move_inputs.limits);
+		u32 candidate_meshlet_move_descs_scratch_size = AlignUp(candidate_compaction_move_inputs.limits.max_meshlet_count * 2u * (u32)sizeof(u64), rtas_alignment);
+		u32 total_scratch_size = candidate_meshlet_move_descs_scratch_size + AlignUp(move_requirements.scratch_size_bytes, rtas_alignment);
+		if (total_scratch_size > streaming_scratch_buffer_size) return false;
+		
+		compaction_move_inputs          = candidate_compaction_move_inputs;
+		meshlet_move_descs_scratch_size = candidate_meshlet_move_descs_scratch_size;
 		
 		MeshletRtasMoveCommand move_command;
 		move_command.runtime_page_index = runtime_page_index;
 		move_command.page_address_shift = command.old_offset - command.new_offset;
-		ArrayAppend(compaction_move_commands, move_command);
-	}
-	
-	if (compaction_move_commands.count != 0) {
-		auto move_requirements = GetMeshletRtasMemoryRequirements(record_context->context, compaction_move_inputs.limits);
-		u32 meshlet_descs_scratch_size = AlignUp(compaction_move_inputs.limits.max_meshlet_count * 8u * 2u, rtas_alignment);
-		u32 total_scratch_size = meshlet_descs_scratch_size + AlignUp(move_requirements.scratch_size_bytes, rtas_alignment);
+		ArrayAppend(compaction_move_commands, alloc, move_command);
 		
-		compaction_move_inputs.meshlet_rtas      = GpuAddress(VirtualResourceID::MeshletRtasBuffer,      0u);
-		compaction_move_inputs.src_meshlet_descs = GpuAddress(VirtualResourceID::StreamingScratchBuffer, 0u);
-		compaction_move_inputs.dst_meshlet_descs = GpuAddress(VirtualResourceID::StreamingScratchBuffer, compaction_move_inputs.limits.max_meshlet_count * 8u);
-		compaction_move_inputs.scratch_data      = GpuAddress(VirtualResourceID::StreamingScratchBuffer, meshlet_descs_scratch_size);
-		DebugAssert(total_scratch_size <= streaming_scratch_buffer_size, "Compaction moves are too large for the allocated scratch buffer.");
-	}
+		return true;
+	});
+	
+	compaction_move_inputs.meshlet_rtas      = GpuAddress(VirtualResourceID::MeshletRtasBuffer,      0u);
+	compaction_move_inputs.src_meshlet_descs = GpuAddress(VirtualResourceID::StreamingScratchBuffer, 0u);
+	compaction_move_inputs.dst_meshlet_descs = GpuAddress(VirtualResourceID::StreamingScratchBuffer, compaction_move_inputs.limits.max_meshlet_count * sizeof(u64));
+	compaction_move_inputs.scratch_data      = GpuAddress(VirtualResourceID::StreamingScratchBuffer, meshlet_move_descs_scratch_size);
 	
 	
 	system->meshlet_streaming_commands.page_table_update_commands   = page_table_update_commands;

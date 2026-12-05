@@ -380,6 +380,13 @@ struct UpdateMeshletPageTableRenderPass {
 	inline static PipelineID pipeline_id;
 };
 
+NOTES(Meta::RenderPass{})
+struct UpdateMeshAssetAllocationsRenderPass {
+	RENDER_PASS_GENERATED_CODE();
+	
+	MeshStreamingSystem* mesh_streaming_system = nullptr;
+};
+
 
 NOTES(Meta::ShaderName{ "MeshletRTAS.hlsl"_sl })
 enum struct MeshletRtasShaders : u32 {

@@ -486,68 +486,94 @@ void NumaHeapAllocator::Deallocate(NumaHeapAllocation allocation) {
 	DeallocateHeapBlock(this, block);
 }
 
-u64 NumaHeapAllocator::GetMemoryBlockOffset(NumaHeapAllocation allocation) {
+u32 NumaHeapAllocator::GetMemoryBlockOffset(NumaHeapAllocation allocation) {
 	return allocation.index != u32_max ? blocks[allocation.index].offset : u32_max;
 }
 
-u64 NumaHeapAllocator::GetMemoryBlockSize(NumaHeapAllocation allocation) {
+u32 NumaHeapAllocator::GetMemoryBlockSize(NumaHeapAllocation allocation) {
 	return allocation.index != u32_max ? blocks[allocation.index].size : 0;
 }
 
-void NumaHeapAllocator::CompactMemoryBlocks(StackAllocator* alloc, Array<NumaMemoryMoveCommand>& move_commands) {
+void NumaHeapAllocator::CompactMemoryBlocks(StackAllocator* alloc, Array<NumaMemoryMoveCommand>* move_commands, Array<NumaHeapAllocation>* deallocated_moved_ranges, void* user_data, bool (*can_move_allocation)(void* user_data, const NumaMemoryMoveCommand& command)) {
 	auto* block = &blocks[0];
 	
 	while (block != nullptr) {
 		while (block && block->is_free_block == false) {
 			block = block->GetNextBlock();
 		}
-		
-		auto* free_block = block;
-		if (free_block == nullptr) break;
-		
-		block = block->GetNextBlock();
 		if (block == nullptr) break;
 		
-		PopFreeBlock(this, free_block, ComputeBinIndex(free_block->size));
+		auto* free_block = block;
+		block = free_block->GetNextBlock();
+		
+		auto* first_block = block;
+		NumaHeapAllocatorBlock* last_block = nullptr;
 		
 		u32 free_block_offset = free_block->offset;
-		block->SetLastBlock(free_block->GetLastBlock());
-		if (free_block->HasLastBlock()) {
-			free_block->GetLastBlock()->SetNextBlock(block);
-		}
+		u32 free_block_size   = free_block->size;
+		u32 last_moved_offset = 0;
 		
-		NumaHeapAllocatorBlock* last_block = nullptr;
-		while (block && block->is_free_block == false) {
+		while (block != nullptr) {
 			NumaMemoryMoveCommand command;
-			command.allocation.index = (u32)(block - blocks);
+			command.allocation = { (u32)(block - blocks) };
 			command.old_offset = block->offset;
 			command.new_offset = free_block_offset;
 			command.size       = block->size;
-			ArrayAppend(move_commands, alloc, command);
 			
-			block->offset = free_block_offset;
-			free_block_offset += block->size;
+			if (block->is_free_block) {
+				PopFreeBlock(this, block, ComputeBinIndex(block->size));
+				free_block_size += block->size;
+				
+				last_block->SetNextBlock(block->GetNextBlock());
+				auto* next_block = block->GetNextBlock();
+				if (next_block != nullptr) {
+					next_block->SetLastBlock(last_block);
+				}
+				
+				ReleaseOldBlock(this, block);
+				block = next_block;
+			} else if (can_move_allocation(user_data, command)) {				
+				if (move_commands != nullptr) {
+					ArrayAppend(*move_commands, alloc, command);
+				}
+				
+				block->offset = free_block_offset;
+				free_block_offset += block->size;
+				last_moved_offset = command.old_offset + command.size;
+				
+				last_block = block;
+				block = block->GetNextBlock();
+			} else {
+				break;
+			}
+		}
+		
+		if (last_block != nullptr) {
+			PopFreeBlock(this, free_block, ComputeBinIndex(free_block->size));
 			
-			last_block = block;
-			block = block->GetNextBlock();
+			first_block->SetLastBlock(free_block->GetLastBlock());
+			if (free_block->HasLastBlock()) {
+				free_block->GetLastBlock()->SetNextBlock(first_block);
+			}
+			
+			free_block->offset = free_block_offset;
+			free_block->size   = free_block_size;
+			
+			free_block->SetLastBlock(last_block);
+			last_block->SetNextBlock(free_block);
+			
+			free_block->SetNextBlock(block);
+			if (block != nullptr) {
+				block->SetLastBlock(free_block);
+			}
+			
+			if (deallocated_moved_ranges != nullptr && last_moved_offset > free_block_offset) {
+				PushFreeBlockExcess(this, free_block, last_moved_offset - free_block_offset);
+				ArrayAppend(*deallocated_moved_ranges, alloc, { (u32)(free_block - blocks) });
+			} else {
+				PushFreeBlock(this, free_block);
+			}
 		}
-		DebugAssert(last_block != nullptr, "Failed to find a block to compact.");
-		
-		free_block->offset = free_block_offset;
-		
-		free_block->SetNextBlock(block);
-		free_block->SetLastBlock(last_block);
-		
-		last_block->SetNextBlock(free_block);
-		if (block != nullptr) {
-			block->SetLastBlock(free_block);
-		}
-		
-		if (block != nullptr && block->is_free_block) {
-			PopFreeBlock(this, block, ComputeBinIndex(block->size));
-			CombineFreeBlocks(this, free_block, block);
-		}
-		PushFreeBlock(this, free_block);
 	}
 }
 
@@ -570,25 +596,27 @@ float NumaHeapAllocator::ComputeFragmentation() {
 	return (float)(1.0 - (quality_percent * quality_percent));
 }
 
-NumaHeapAllocator CreateNumaHeapAllocator(StackAllocator* alloc, u32 max_allocation_count, u32 reserved_size) {
+NumaHeapAllocator CreateNumaHeapAllocator(StackAllocator* alloc, u32 max_allocation_count, u32 reserved_size, u32 base_offset) {
 	NumaHeapAllocator heap;
 	heap.blocks = (NumaHeapAllocatorBlock*)alloc->Allocate(max_allocation_count * sizeof(NumaHeapAllocatorBlock), alignof(NumaHeapAllocatorBlock));
 	heap.unused_block_indices = (u32*)alloc->Allocate(max_allocation_count * sizeof(u32), alignof(u32));
 	heap.max_allocation_count = max_allocation_count;
 	heap.reserved_size        = reserved_size;
+	heap.base_offset          = base_offset;
 	
 	ResetNumaHeapAllocator(heap);
 	
 	return heap;
 }
 
-static void PushNewPageFreeBlock(NumaHeapAllocator* heap, u32 reserved_size) {
+static void PushNewPageFreeBlock(NumaHeapAllocator* heap, u32 reserved_size, u32 base_offset) {
 	u32 new_block_index = heap->unused_block_indices[--heap->unused_block_count];
 	
 	auto* block = &heap->blocks[new_block_index];
 	memset(block, 0, sizeof(NumaHeapAllocatorBlock));
 	
 	block->size = reserved_size;
+	block->offset = base_offset;
 	PushFreeBlock(heap, block);
 }
 
@@ -602,7 +630,7 @@ void ResetNumaHeapAllocator(NumaHeapAllocator& heap) {
 	}
 	heap.unused_block_count = heap.max_allocation_count;
 	
-	PushNewPageFreeBlock(&heap, heap.reserved_size);
+	PushNewPageFreeBlock(&heap, heap.reserved_size, heap.base_offset);
 	
 	// Allocate a zero size header block to make sure we can always find it at index [0].
 	AllocateHeapBlock(&heap, 0);

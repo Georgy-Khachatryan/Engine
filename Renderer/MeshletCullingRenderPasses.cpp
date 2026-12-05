@@ -1,6 +1,7 @@
 #include "RenderPasses.h"
 #include "GraphicsApi/GraphicsApi.h"
 #include "GraphicsApi/RecordContext.h"
+#include "MeshStreamingSystem.h"
 #include "MeshletStreamingSystem.h"
 
 void MeshletClearBuffersRenderPass::CreatePipelines(PipelineLibrary* lib) {
@@ -204,6 +205,37 @@ void CopyStreamingFeedbackRenderPass::RecordPass(RecordContext* record_context) 
 		CmdCopyBufferToBuffer(record_context, resource_id, readback_gpu_address, readback_buffer_size);
 		readback_queue->Store(readback_cpu_address, record_context->frame_index);
 	}
+}
+
+void UpdateMeshAssetAllocationsRenderPass::RecordPass(RecordContext* record_context) {
+	auto commands = GetMeshStreamingCommands(mesh_streaming_system);
+	if (commands.move_commands.count == 0) return;
+	
+	Array<CopyBufferToBufferCommand> src_copy_commands;
+	Array<CopyBufferToBufferCommand> dst_copy_commands;
+	
+	ArrayReserve(src_copy_commands, record_context->alloc, commands.move_commands.count);
+	ArrayReserve(dst_copy_commands, record_context->alloc, commands.move_commands.count);
+	
+	u32 scratch_buffer_offset = 0;
+	for (auto& command : commands.move_commands) {
+		CopyBufferToBufferCommand src_copy_command;
+		src_copy_command.src_offset = command.old_offset;
+		src_copy_command.dst_offset = scratch_buffer_offset;
+		src_copy_command.size       = command.size;
+		ArrayAppend(src_copy_commands, src_copy_command);
+		
+		CopyBufferToBufferCommand dst_copy_command;
+		dst_copy_command.src_offset = scratch_buffer_offset;
+		dst_copy_command.dst_offset = command.new_offset;
+		dst_copy_command.size       = command.size;
+		ArrayAppend(dst_copy_commands, dst_copy_command);
+		
+		scratch_buffer_offset += command.size;
+	}
+	
+	CmdCopyBufferToBuffer(record_context, VirtualResourceID::MeshAssetBuffer, VirtualResourceID::StreamingScratchBuffer, src_copy_commands);
+	CmdCopyBufferToBuffer(record_context, VirtualResourceID::StreamingScratchBuffer, VirtualResourceID::MeshAssetBuffer, dst_copy_commands);
 }
 
 void UpdateMeshletPageTableRenderPass::CreatePipelines(PipelineLibrary* lib) {

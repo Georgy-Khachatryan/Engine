@@ -589,7 +589,7 @@ void MainCS(uint thread_id : SV_DispatchThreadID, uint thread_index : SV_GroupIn
 	uint visible_meshlet_index = 0;
 	InterlockedAdd(indirect_arguments[IndirectArgumentsLayout::RaytracingBuildBLAS].w, 1u, visible_meshlet_index);
 	
-	if (visible_meshlet_index < MeshletConstants::visible_meshlet_buffer_size) {
+	if (visible_meshlet_index < MeshletConstants::max_total_blas_meshlets) {
 		InterlockedAdd(instance_meshlet_counts[mesh_entity_index], 1u);
 		
 		visible_meshlets[visible_meshlet_index] = uint2(meshlet_culling_data_offset + meshlet.meshlet_header_offset, mesh_entity_index);

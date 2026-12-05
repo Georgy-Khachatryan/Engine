@@ -132,9 +132,9 @@ struct CmdCopyBufferToTexturePacket : RecordContextCommandPacket {
 struct CmdCopyBufferToBufferPacket : RecordContextCommandPacket {
 	compile_const CommandType my_type = CommandType::CopyBufferToBuffer;
 	
-	GpuAddress src_gpu_address = {};
-	GpuAddress dst_gpu_address = {};
-	u32 size = 0;
+	VirtualResourceID src_resource_id = {};
+	VirtualResourceID dst_resource_id = {};
+	ArrayView<CopyBufferToBufferCommand> commands;
 };
 
 struct CmdClearRenderTargetPacket : RecordContextCommandPacket {

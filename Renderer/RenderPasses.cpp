@@ -438,6 +438,9 @@ void BuildRenderPassesForFrame(RendererContext* renderer_context, RecordContext*
 		
 		// Streaming system updates.
 		if (is_first_view) {
+			auto& update_mesh_asset_allocations = render_passes.Add<UpdateMeshAssetAllocationsRenderPass>();
+			update_mesh_asset_allocations.mesh_streaming_system = renderer_context->mesh_streaming_system;
+			
 			auto& update_meshlet_page_table = render_passes.Add<UpdateMeshletPageTableRenderPass>();
 			update_meshlet_page_table.meshlet_streaming_system = renderer_context->meshlet_streaming_system;
 			

@@ -7,6 +7,7 @@
 
 struct GraphicsContext;
 struct VirtualResourceTable;
+struct CopyBufferToBufferCommand;
 
 namespace HLSL {
 	struct BaseDescriptorTable;
@@ -81,6 +82,7 @@ void CmdMoveMeshletRTAS(RecordContext* record_context, ArrayView<MoveInputsMeshl
 void CmdBuildMeshletBLAS(RecordContext* record_context, const BuildInputsMeshletBLAS& inputs);
 void CmdBuildTLAS(RecordContext* record_context, const BuildInputsTLAS& inputs);
 void CmdCopyBufferToTexture(RecordContext* record_context, GpuAddress src_buffer_gpu_address, VirtualResourceID dst_texture_resource_id, u32 src_row_pitch, uint3 src_size, uint3 dst_offset = 0, u32 dst_subresource_index = 0);
+void CmdCopyBufferToBuffer(RecordContext* record_context, VirtualResourceID src_resource_id, VirtualResourceID dst_resource_id, ArrayView<CopyBufferToBufferCommand> commands);
 void CmdCopyBufferToBuffer(RecordContext* record_context, GpuAddress src_gpu_address, GpuAddress dst_gpu_address, u32 size);
 void CmdClearRenderTarget(RecordContext* record_context, VirtualResourceID resource_id);
 void CmdClearDepthStencil(RecordContext* record_context, VirtualResourceID resource_id);
@@ -103,6 +105,13 @@ void CmdProfilerEndScope(RecordContext* record_context);
 void QueueCmdSubmit(RecordContext* record_context, CommandQueueType queue_type, const FixedCountArray<u64, (u32)CommandQueueType::Count>& wait_indices, u64 signal_index);
 
 void ReplayRecordContext(GraphicsContext* context, RecordContext* record_context);
+
+
+struct CopyBufferToBufferCommand {
+	u32 src_offset = 0;
+	u32 dst_offset = 0;
+	u32 size       = 0;
+};
 
 
 struct XessDispatchContext {

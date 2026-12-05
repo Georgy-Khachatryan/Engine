@@ -275,7 +275,7 @@ compile_const uint thread_group_size = 256;
 
 [ThreadGroupSize(thread_group_size, 1, 1)]
 void MainCS(uint thread_id : SV_DispatchThreadID) {
-	uint total_meshlet_count = indirect_arguments[MeshletCullingIndirectArgumentsLayout::RaytracingBuildBLAS].w;
+	uint total_meshlet_count = min(indirect_arguments[MeshletCullingIndirectArgumentsLayout::RaytracingBuildBLAS].w, MeshletConstants::max_total_blas_meshlets);
 	if (thread_id >= total_meshlet_count) return;
 	
 	uint2 meshlet_instance = visible_meshlets[thread_id]; 

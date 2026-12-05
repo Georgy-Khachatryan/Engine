@@ -323,19 +323,26 @@ void CmdCopyBufferToTexture(RecordContext* record_context, GpuAddress src_buffer
 	AppendResourceAccesses(record_context, resource_accesses);
 }
 
-void CmdCopyBufferToBuffer(RecordContext* record_context, GpuAddress src_gpu_address, GpuAddress dst_gpu_address, u32 size) {
+void CmdCopyBufferToBuffer(RecordContext* record_context, VirtualResourceID src_resource_id, VirtualResourceID dst_resource_id, ArrayView<CopyBufferToBufferCommand> commands) {
 	auto& packet = AppendPacket<CmdCopyBufferToBufferPacket>(record_context);
-	packet.src_gpu_address = src_gpu_address;
-	packet.dst_gpu_address = dst_gpu_address;
-	packet.size = size;
+	packet.src_resource_id = src_resource_id;
+	packet.dst_resource_id = dst_resource_id;
+	packet.commands = ArrayCopy(commands, record_context->alloc);
 	
 	FixedCountArray<ResourceAccessDefinition, 2> resource_accesses;
-	resource_accesses[0] = CreateBufferResourceAccess(src_gpu_address.resource_id, PipelineStagesMask::Copy, ResourceAccessMask::CopySrc);
-	resource_accesses[1] = CreateBufferResourceAccess(dst_gpu_address.resource_id, PipelineStagesMask::Copy, ResourceAccessMask::CopyDst);
+	resource_accesses[0] = CreateBufferResourceAccess(src_resource_id, PipelineStagesMask::Copy, ResourceAccessMask::CopySrc);
+	resource_accesses[1] = CreateBufferResourceAccess(dst_resource_id, PipelineStagesMask::Copy, ResourceAccessMask::CopyDst);
 	
 	AppendResourceAccesses(record_context, resource_accesses);
 }
 
+void CmdCopyBufferToBuffer(RecordContext* record_context, GpuAddress src_gpu_address, GpuAddress dst_gpu_address, u32 size) {
+	CopyBufferToBufferCommand command;
+	command.src_offset = src_gpu_address.offset;
+	command.dst_offset = dst_gpu_address.offset;
+	command.size       = size;
+	CmdCopyBufferToBuffer(record_context, src_gpu_address.resource_id, dst_gpu_address.resource_id, { &command, 1 });
+}
 
 void CmdClearRenderTarget(RecordContext* record_context, VirtualResourceID resource_id) {
 	auto& packet = AppendPacket<CmdClearRenderTargetPacket>(record_context);
