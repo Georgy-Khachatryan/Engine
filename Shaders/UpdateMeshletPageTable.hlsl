@@ -1,5 +1,6 @@
 #include "Basic.hlsl"
 
+#if defined(UPDATE_PAGE_TABLE)
 groupshared uint gs_page_residency_mask[MeshletPageHeader::max_page_residency_mask_size];
 groupshared uint gs_rtas_residency_mask[MeshletPageHeader::max_page_residency_mask_size];
 
@@ -69,3 +70,22 @@ void MainCS(uint group_id : SV_GroupID, uint thread_index : SV_GroupIndex) {
 		}
 	}
 }
+#endif // defined(UPDATE_PAGE_TABLE)
+
+#if defined(CLEAR_PAGE_TABLE)
+[ThreadGroupSize(MeshletPageHeader::max_page_residency_mask_size, 1, 1)]
+void MainCS(uint group_id : SV_GroupID, uint thread_index : SV_GroupIndex) {
+	u32 mesh_asset_index = mesh_asset_indices[group_id];
+	GpuMeshAssetData mesh_asset = mesh_asset_data[mesh_asset_index];
+	if (mesh_asset.meshlet_group_buffer_offset == u32_max) return;
+	
+	uint page_residency_mask_size   = DivideAndRoundUp(mesh_asset.meshlet_page_count, 32u);
+	uint page_residency_mask_offset = mesh_asset.meshlet_group_buffer_offset + mesh_asset.meshlet_group_count * sizeof(MeshletGroup);
+	uint rtas_residency_mask_offset = page_residency_mask_offset + page_residency_mask_size * sizeof(uint);
+	
+	if (thread_index < page_residency_mask_size) {
+		mesh_asset_buffer.Store(page_residency_mask_offset + thread_index * sizeof(uint), 0u);
+		mesh_asset_buffer.Store(rtas_residency_mask_offset + thread_index * sizeof(uint), 0u);
+	}
+}
+#endif // defined(CLEAR_PAGE_TABLE)

@@ -137,6 +137,8 @@ void UpdateMeshStreamingSystem(MeshStreamingSystem* system, AsyncTransferQueue* 
 		}
 	}
 	
+	Array<u32> clear_page_table_commands;
+	
 	// Update mesh states:
 	for (u32 runtime_mesh_index = 0; runtime_mesh_index < runtime_meshes.count; runtime_mesh_index += 1) {
 		auto& mesh = runtime_meshes[runtime_mesh_index];
@@ -149,6 +151,7 @@ void UpdateMeshStreamingSystem(MeshStreamingSystem* system, AsyncTransferQueue* 
 			allocation.offset = system->heap.GetMemoryBlockOffset(mesh.allocation);
 			
 			BitArraySetBit(entity_array->dirty_mask, mesh.mesh_asset_index);
+			ArrayAppend(clear_page_table_commands, alloc, mesh.mesh_asset_index);
 		}
 		
 		if (mesh.state == MeshRuntimeState::Deallocate) {
@@ -163,7 +166,6 @@ void UpdateMeshStreamingSystem(MeshStreamingSystem* system, AsyncTransferQueue* 
 				in_flight_deallocate_memory_size += system->heap.GetMemoryBlockSize(mesh.allocation);
 			}
 		}
-		
 	}
 	
 	u64 deallocate_memory_size = 0;
@@ -223,7 +225,7 @@ void UpdateMeshStreamingSystem(MeshStreamingSystem* system, AsyncTransferQueue* 
 						mesh_asset_buffer.buffer.size,
 						streams.runtime_file[mesh_asset_index].file,
 						layout.page_count * MeshletPageHeader::page_size,
-						mesh_size
+						layout.meshlet_group_count * sizeof(MeshletGroup)
 					);
 					
 					mesh.allocation = heap_allocation;
@@ -310,7 +312,8 @@ void UpdateMeshStreamingSystem(MeshStreamingSystem* system, AsyncTransferQueue* 
 		ArrayAppend(system->moved_ranges, { moved_range, EncodeGpuFrameWaitIndex(current_frame_index) });
 	}
 	
-	system->mesh_streaming_commands.move_commands = move_commands;
+	system->mesh_streaming_commands.move_commands             = move_commands;
+	system->mesh_streaming_commands.clear_page_table_commands = clear_page_table_commands;
 }
 
 MeshStreamingCommands GetMeshStreamingCommands(MeshStreamingSystem* system) {

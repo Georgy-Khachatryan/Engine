@@ -11,6 +11,7 @@ struct NumaMemoryMoveCommand;
 
 struct MeshStreamingCommands {
 	ArrayView<NumaMemoryMoveCommand> move_commands;
+	ArrayView<u32> clear_page_table_commands;
 };
 
 MeshStreamingSystem* CreateMeshStreamingSystem(StackAllocator* alloc, u64 buffer_size);

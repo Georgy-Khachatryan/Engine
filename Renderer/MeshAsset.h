@@ -108,7 +108,7 @@ struct MeshSourceData {
 // No SaveLoad for tooling, MeshRuntimeDataLayout is part of the mesh file and should be kept in sync with it (and not go through Undo/Redo).
 NOTES(Meta::SaveLoadOptions{ SaveLoadFlags::SaveLoadToDisk })
 struct MeshRuntimeDataLayout {
-	compile_const u64 sequential_version = 48;
+	compile_const u64 sequential_version = 49;
 	
 	compile_const u64 options_version = MESH_ASSET_OPTION_USE_FLOAT3_VERTEX_POSITION;
 	compile_const u64 current_version = (sequential_version << 1u) | options_version;

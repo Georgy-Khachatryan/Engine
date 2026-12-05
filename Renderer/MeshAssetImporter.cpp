@@ -628,16 +628,6 @@ MeshImportResult ImportMeshFile(StackAllocator* alloc, ThreadPool* thread_pool, 
 	write_file_success &= SystemWriteFile(runtime_file, result_meshlet_groups.data, result_meshlet_groups.count * sizeof(MeshletGroup), write_offset);
 	write_offset += result_meshlet_groups.count * sizeof(MeshletGroup);
 	
-	Array<u32> page_and_rtas_residency_masks;
-	ArrayResizeMemset(page_and_rtas_residency_masks, alloc, DivideAndRoundUp(result_pages.count, sizeof(u32)) * 2);
-	write_file_success &= SystemWriteFile(runtime_file, page_and_rtas_residency_masks.data, page_and_rtas_residency_masks.count * sizeof(u32), write_offset);
-	write_offset += page_and_rtas_residency_masks.count * sizeof(u32);
-	
-	Array<u32> page_table;
-	ArrayResizeMemset(page_table, alloc, result_pages.count);
-	write_file_success &= SystemWriteFile(runtime_file, page_table.data, page_table.count * sizeof(u32), write_offset);
-	write_offset += page_table.count * sizeof(u32);
-	
 	write_file_success &= SystemCloseFile(runtime_file);
 	
 	return { runtime_data_layout, mesh_aabb_min, mesh_aabb_max, (u32)mdt_geometry_descs.count, write_file_success };

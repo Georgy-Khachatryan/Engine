@@ -334,7 +334,10 @@ struct AtmosphereCompositeRenderPass {
 
 
 NOTES(Meta::ShaderName{ "UpdateMeshletPageTable.hlsl"_sl })
-enum struct UpdateMeshletPageTableShaders : u32 {};
+enum struct UpdateMeshletPageTableShaders : u32 {
+	UpdatePageTable = 1u << 0,
+	ClearPageTable  = 1u << 1,
+};
 SHADER_DEFINITION_GENERATED_CODE(UpdateMeshletPageTableShaders);
 
 NOTES(Meta::HlslFile{ "UpdateMeshletPageTableData.hlsl"_sl })
@@ -385,6 +388,18 @@ struct UpdateMeshAssetAllocationsRenderPass {
 	RENDER_PASS_GENERATED_CODE();
 	
 	MeshStreamingSystem* mesh_streaming_system = nullptr;
+	
+	struct Descriptors : HLSL::BaseDescriptorTable {
+		HLSL::RegularBuffer<GpuMeshAssetData> mesh_asset_data = VirtualResourceID::GpuMeshAssetData;
+		HLSL::RegularBuffer<u32>              mesh_asset_indices;
+		HLSL::RWByteBuffer                    mesh_asset_buffer = VirtualResourceID::MeshAssetBuffer;
+	};
+	
+	struct RootSignature : HLSL::BaseRootSignature {
+		HLSL::DescriptorTable<Descriptors> descriptor_table;
+	};
+	
+	inline static PipelineID pipeline_id;
 };
 
 

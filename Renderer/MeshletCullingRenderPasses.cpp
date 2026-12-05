@@ -207,39 +207,60 @@ void CopyStreamingFeedbackRenderPass::RecordPass(RecordContext* record_context) 
 	}
 }
 
+void UpdateMeshAssetAllocationsRenderPass::CreatePipelines(PipelineLibrary* lib) {
+	pipeline_id = CreateComputePipeline(lib, UpdateMeshletPageTableShadersID, UpdateMeshletPageTableShaders::ClearPageTable);
+}
+
 void UpdateMeshAssetAllocationsRenderPass::RecordPass(RecordContext* record_context) {
 	auto commands = GetMeshStreamingCommands(mesh_streaming_system);
-	if (commands.move_commands.count == 0) return;
 	
-	Array<CopyBufferToBufferCommand> src_copy_commands;
-	Array<CopyBufferToBufferCommand> dst_copy_commands;
-	
-	ArrayReserve(src_copy_commands, record_context->alloc, commands.move_commands.count);
-	ArrayReserve(dst_copy_commands, record_context->alloc, commands.move_commands.count);
-	
-	u32 scratch_buffer_offset = 0;
-	for (auto& command : commands.move_commands) {
-		CopyBufferToBufferCommand src_copy_command;
-		src_copy_command.src_offset = command.old_offset;
-		src_copy_command.dst_offset = scratch_buffer_offset;
-		src_copy_command.size       = command.size;
-		ArrayAppend(src_copy_commands, src_copy_command);
+	if (commands.move_commands.count != 0) {
+		Array<CopyBufferToBufferCommand> src_copy_commands;
+		Array<CopyBufferToBufferCommand> dst_copy_commands;
 		
-		CopyBufferToBufferCommand dst_copy_command;
-		dst_copy_command.src_offset = scratch_buffer_offset;
-		dst_copy_command.dst_offset = command.new_offset;
-		dst_copy_command.size       = command.size;
-		ArrayAppend(dst_copy_commands, dst_copy_command);
+		ArrayReserve(src_copy_commands, record_context->alloc, commands.move_commands.count);
+		ArrayReserve(dst_copy_commands, record_context->alloc, commands.move_commands.count);
 		
-		scratch_buffer_offset += command.size;
+		u32 scratch_buffer_offset = 0;
+		for (auto& command : commands.move_commands) {
+			CopyBufferToBufferCommand src_copy_command;
+			src_copy_command.src_offset = command.old_offset;
+			src_copy_command.dst_offset = scratch_buffer_offset;
+			src_copy_command.size       = command.size;
+			ArrayAppend(src_copy_commands, src_copy_command);
+			
+			CopyBufferToBufferCommand dst_copy_command;
+			dst_copy_command.src_offset = scratch_buffer_offset;
+			dst_copy_command.dst_offset = command.new_offset;
+			dst_copy_command.size       = command.size;
+			ArrayAppend(dst_copy_commands, dst_copy_command);
+			
+			scratch_buffer_offset += command.size;
+		}
+		
+		CmdCopyBufferToBuffer(record_context, VirtualResourceID::MeshAssetBuffer, VirtualResourceID::StreamingScratchBuffer, src_copy_commands);
+		CmdCopyBufferToBuffer(record_context, VirtualResourceID::StreamingScratchBuffer, VirtualResourceID::MeshAssetBuffer, dst_copy_commands);
 	}
 	
-	CmdCopyBufferToBuffer(record_context, VirtualResourceID::MeshAssetBuffer, VirtualResourceID::StreamingScratchBuffer, src_copy_commands);
-	CmdCopyBufferToBuffer(record_context, VirtualResourceID::StreamingScratchBuffer, VirtualResourceID::MeshAssetBuffer, dst_copy_commands);
+	if (commands.clear_page_table_commands.count != 0) {
+		u32 command_count = (u32)commands.clear_page_table_commands.count;
+		auto mesh_asset_indices = AllocateTransientUploadBuffer<u32, 16u>(record_context, command_count);
+		memcpy(mesh_asset_indices.cpu_address, commands.clear_page_table_commands.data, command_count * sizeof(u32));
+		
+		auto& descriptor_table = AllocateDescriptorTable(record_context, root_signature.descriptor_table);
+		descriptor_table.mesh_asset_indices.Bind(mesh_asset_indices.gpu_address, command_count * sizeof(u32));
+		
+		CmdSetRootSignature(record_context, root_signature);
+		CmdSetPipelineState(record_context, pipeline_id);
+		
+		CmdSetRootArgument(record_context, root_signature.descriptor_table, descriptor_table);
+		
+		CmdDispatch(record_context, command_count);
+	}
 }
 
 void UpdateMeshletPageTableRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, UpdateMeshletPageTableShadersID);
+	pipeline_id = CreateComputePipeline(lib, UpdateMeshletPageTableShadersID, UpdateMeshletPageTableShaders::UpdatePageTable);
 }
 
 void UpdateMeshletPageTableRenderPass::RecordPass(RecordContext* record_context) {
