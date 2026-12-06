@@ -36,6 +36,8 @@ LightGridCellCoordinates ComputeLightGridCellCoordinates(float3 world_space_posi
 		
 		uint cell_index = EncodeLightGridCellIndex(cell_coordinates);
 		result.cell_offset = cell_index * LightCullingConstants::max_elements_per_cell + result.cascade_index * LightCullingConstants::max_elements_per_cascade;
+	} else {
+		result.cell_offset = LightCullingConstants::default_cell_offset;
 	}
 	
 	return result;

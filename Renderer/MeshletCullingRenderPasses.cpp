@@ -27,6 +27,7 @@ void MeshletClearBuffersRenderPass::RecordPass(RecordContext* record_context) {
 	constants.mesh_streaming_feedback_size    = mesh_streaming_feedback_size    / sizeof(u32);
 	constants.texture_streaming_feedback_size = texture_streaming_feedback_size / sizeof(u32);
 	constants.mesh_instance_capacity          = mesh_entities->capacity;
+	constants.global_light_entity_index       = global_light_entity_index;
 	CmdSetRootArgument(record_context, root_signature.constants, constants);
 	
 	u32 largest_buffer_size = 0;

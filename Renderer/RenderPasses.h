@@ -729,6 +729,7 @@ struct MeshletClearBuffersRenderPass {
 	RENDER_PASS_GENERATED_CODE();
 	
 	WorldEntitySystem* world_system = nullptr;
+	u32 global_light_entity_index = 0;
 	bool clear_streaming_feedback = false;
 	
 	struct Descriptors : HLSL::BaseDescriptorTable {
@@ -751,6 +752,7 @@ struct MeshletClearBuffersRenderPass {
 			u32 mesh_streaming_feedback_size    = 0;
 			u32 texture_streaming_feedback_size = 0;
 			u32 mesh_instance_capacity          = 0;
+			u32 global_light_entity_index       = 0;
 		};
 		
 		HLSL::PushConstantBuffer<PushConstants> constants;
@@ -961,11 +963,13 @@ struct LightCullingConstants {
 	compile_const float grid_cell_size     = 0.25f;
 	compile_const float inv_grid_cell_size = 1.f / grid_cell_size;
 	
-	compile_const u32 max_elements_per_cell    = 64;
-	compile_const u32 max_input_light_count    = max_elements_per_cell * 32;
-	compile_const u32 max_lights_per_cell      = max_elements_per_cell - 1; // 1 Counter
-	compile_const u32 max_elements_per_cascade = max_elements_per_cell * grid_cell_count;
-	compile_const u32 grid_element_count       = max_elements_per_cascade * grid_cascade_count;
+	compile_const u32 max_elements_per_cell      = 64;
+	compile_const u32 max_input_light_count      = max_elements_per_cell * 32;
+	compile_const u32 max_lights_per_cell        = max_elements_per_cell - 1; // 1 Counter
+	compile_const u32 max_elements_per_cascade   = max_elements_per_cell * grid_cell_count;
+	compile_const u32 default_cell_element_count = 2; // Light Count + Global Light Index.
+	compile_const u32 grid_element_count         = max_elements_per_cascade * grid_cascade_count + default_cell_element_count;
+	compile_const u32 default_cell_offset        = grid_element_count - default_cell_element_count;
 	
 	compile_const u32 culling_command_bin_count = 13;
 	compile_const u32 culling_command_bin_size  = max_input_light_count * grid_cascade_count;

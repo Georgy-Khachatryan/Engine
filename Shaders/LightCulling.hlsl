@@ -142,7 +142,8 @@ void MainCS(uint3 group_id : SV_GroupID, uint thread_index : SV_GroupIndex) {
 	uint cell_index  = EncodeLightGridCellIndex(cell_coordinates);
 	uint cell_offset = cell_index * LightCullingConstants::max_elements_per_cell + cascade_index * LightCullingConstants::max_elements_per_cascade;
 	
-	uint bitmask               = light_culling_grid[cell_offset + thread_index];
+	uint global_light_bitmask  = (scene.global_light_entity_index / 32u) == thread_index ? 1u << (scene.global_light_entity_index % 32u) : 0u;
+	uint bitmask               = light_culling_grid[cell_offset + thread_index] | global_light_bitmask;
 	uint bitmask_bit_count     = countbits(bitmask);
 	uint wave_prefix_bit_count = WavePrefixSum(bitmask_bit_count);
 	uint wave_active_bit_count = WaveActiveSum(bitmask_bit_count);
@@ -179,6 +180,13 @@ void MainCS(uint3 group_id : SV_GroupID, uint thread_index : SV_GroupIndex) {
 	
 	GroupMemoryBarrierWithGroupSync();
 	
-	light_culling_grid[cell_offset + thread_index] = gs_light_list[thread_index];
+	u32 light_entity_index = gs_light_list[thread_index];
+	
+	// Make sure to add the global light at the end of the list if it didn't fit.
+	if (thread_index == (LightCullingConstants::max_elements_per_cell - 1) && scene.global_light_entity_index != u32_max && scene.global_light_entity_index > light_entity_index) {
+		light_entity_index = scene.global_light_entity_index;
+	}
+	
+	light_culling_grid[cell_offset + thread_index] = light_entity_index;
 }
 #endif // defined(LIGHT_LIST)

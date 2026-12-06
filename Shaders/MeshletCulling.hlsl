@@ -89,8 +89,13 @@ void MainCS(uint thread_id : SV_DispatchThreadID) {
 		light_culling_indirect_arguments[thread_id] = uint4(0, 1, 1, 0);
 	}
 	
-	if (thread_id < LightCullingConstants::grid_element_count) {
+	if (thread_id < LightCullingConstants::grid_element_count - LightCullingConstants::default_cell_element_count) {
 		light_culling_grid[thread_id] = 0;
+	}
+	
+	if (thread_id == 0) {
+		light_culling_grid[LightCullingConstants::default_cell_offset + 0] = constants.global_light_entity_index != u32_max ? 1u : 0u;
+		light_culling_grid[LightCullingConstants::default_cell_offset + 1] = constants.global_light_entity_index;
 	}
 	
 	if (thread_id < CloudCullingIndirectArgumentsLayout::Count) {

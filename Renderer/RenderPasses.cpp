@@ -430,8 +430,9 @@ void BuildRenderPassesForFrame(RendererContext* renderer_context, RecordContext*
 		entity_system_update.gpu_uploads  = gpu_uploads;
 		
 		auto& meshlet_clear_buffers = render_passes.Add<MeshletClearBuffersRenderPass>();
-		meshlet_clear_buffers.world_system             = world_system;
-		meshlet_clear_buffers.clear_streaming_feedback = is_first_view; // Streaming feedback buffers are shared across all views. Clear only for the first view.
+		meshlet_clear_buffers.world_system              = world_system;
+		meshlet_clear_buffers.global_light_entity_index = renderer_world.scene_constants.global_light_entity_index;
+		meshlet_clear_buffers.clear_streaming_feedback  = is_first_view; // Streaming feedback buffers are shared across all views. Clear only for the first view.
 		
 		auto& debug_geometry_clear_buffers = render_passes.Add<DebugGeometryClearBuffersRenderPass>();
 		debug_geometry_clear_buffers.debug_geometry_buffer = &renderer_context->debug_geometry_buffer;
