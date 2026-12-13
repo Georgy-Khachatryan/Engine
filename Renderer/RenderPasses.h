@@ -121,6 +121,8 @@ enum struct VirtualResourceID : u32 {
 	CloudShadowMap1,
 	TransientCloudShadowMap,
 	
+	FogEpipolarShadowMap,
+	
 	// Radiance cache:
 	RadianceHashTableKeys,
 	RadianceHashTableValues,
@@ -1620,8 +1622,9 @@ enum struct VolumeRaymarchShaders : u32 {
 	CloudOpticalDepthVolume     = 1u << 1,
 	CloudShadowMap              = 1u << 2,
 	CloudShadowMapFilter        = 1u << 3,
-	CloudRadianceTransferVolume = 1u << 4,
-	FogRadianceTransferVolume   = 1u << 5,
+	FogEpipolarShadowMap        = 1u << 4,
+	CloudRadianceTransferVolume = 1u << 5,
+	FogRadianceTransferVolume   = 1u << 6,
 };
 SHADER_DEFINITION_GENERATED_CODE(VolumeRaymarchShaders);
 
@@ -1640,6 +1643,7 @@ struct VolumeRaymarchRenderPass {
 		HLSL::Texture3D<float2>      cloud_radiance_transfer_volume = VirtualResourceID::CloudRadianceTransferVolume0;
 		HLSL::Texture3D<float2>      fog_radiance_transfer_volume   = VirtualResourceID::FogRadianceTransferVolume0;
 		HLSL::Texture2D<float3>      cloud_shadow_map               = VirtualResourceID::CloudShadowMap0;
+		HLSL::Texture2D<float>       fog_epipolar_shadow_map        = VirtualResourceID::FogEpipolarShadowMap;
 		HLSL::Texture2DArray<float>  blue_noise_1d                  = VirtualResourceID::BlueNoise1D;
 		HLSL::Texture2DArray<float2> blue_noise_2d                  = VirtualResourceID::BlueNoise2D;
 		HLSL::RWTexture2D<float4>    scene_radiance                 = VirtualResourceID::SceneRadiance;
@@ -1681,6 +1685,23 @@ struct CloudShadowMapFilterRenderPass {
 	struct Descriptors : HLSL::BaseDescriptorTable {
 		HLSL::RWTexture2D<float3> transient_cloud_shadow_map = VirtualResourceID::TransientCloudShadowMap;
 		HLSL::RWTexture2D<float3> cloud_shadow_map           = VirtualResourceID::CloudShadowMap1;
+	};
+	
+	struct RootSignature : HLSL::BaseRootSignature {
+		HLSL::ConstantBuffer<SceneConstants> scene;
+		HLSL::DescriptorTable<Descriptors> descriptor_table;
+	};
+	
+	inline static PipelineID pipeline_id;
+};
+
+NOTES(Meta::RenderPass{})
+struct FogEpipolarShadowMapRenderPass {
+	RENDER_PASS_GENERATED_CODE();
+	
+	struct Descriptors : HLSL::BaseDescriptorTable {
+		HLSL::TopLevelRTAS       scene_tlas              = VirtualResourceID::SceneTLAS;
+		HLSL::RWTexture2D<float> fog_epipolar_shadow_map = VirtualResourceID::FogEpipolarShadowMap;
 	};
 	
 	struct RootSignature : HLSL::BaseRootSignature {

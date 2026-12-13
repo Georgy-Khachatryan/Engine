@@ -1,6 +1,7 @@
 #ifndef LIGHTSAMPLING_HLSL
 #define LIGHTSAMPLING_HLSL
 
+#if defined(GENERATED_LIGHTDATA_HLSL)
 #include "AtmosphereSampling.hlsl"
 #include "BasicHashTable.hlsl"
 #include "LightGridSampling.hlsl"
@@ -247,6 +248,7 @@ LightSample SampleLightWRS(
 	
 	return sample;
 }
+#endif // defined(GENERATED_LIGHTDATA_HLSL)
 
 
 compile_const float light_penumbra_size = 0.00459903;

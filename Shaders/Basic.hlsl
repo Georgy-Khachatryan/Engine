@@ -604,6 +604,8 @@ quat AxisAxisZToQuat(float3 normal) {
 
 quat Conjugate(quat v) { return quat(-v.x, -v.y, -v.z, v.w); }
 
+float Cross2D(float2 lh, float2 rh) { return lh.x * rh.y - lh.y * rh.x; }
+
 
 #if defined(GENERATED_MESHDATA_HLSL)
 float3 TransformModelToWorldSpace(float3 model_space_position, GpuTransform model_to_world) {

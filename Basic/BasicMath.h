@@ -200,6 +200,7 @@ namespace Math {
 	float4 OrthographicViewToClip(float2 size, float far_depth);
 	float4 ViewToClipInverse(const float4& view_to_clip_coef);
 	float4 TransformViewToClipSpace(const float3& view_space_position, const float4& view_to_clip_coef);
+	float4 TransformViewToClipSpaceDirection(const float3& view_space_direction, const float4& view_to_clip_coef);
 	
 	inline float2 NdcToScreenUv(const float2& ndc) { return float2(ndc.x * 0.5f + 0.5f, 0.5f - ndc.y * 0.5f); }
 	inline float2 ScreenUvToNdc(const float2& uv)  { return float2(uv.x * 2.f - 1.f, 1.f - uv.y * 2.f); }

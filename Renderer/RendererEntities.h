@@ -96,7 +96,13 @@ struct CloudConstants {
 
 NOTES(Meta::HlslFile{ "FogData.hlsl"_sl })
 struct FogConstants {
-	compile_const uint3 lighting_volume_size = uint3(32, 32, 4);
+	compile_const uint3 lighting_volume_size    = uint3(32, 32, 4);
+	compile_const u32   shadow_map_size         = 512;
+	compile_const float opaque_shadow_max_depth = 1024.f;
+	
+	uint4  epipolar_shadow_u_ranges = 0;
+	float2 sun_direction_uv         = 0.f;
+	uint2  padding_0                = 0;
 	
 	float absorption_probability      = 0.f;
 	float scattering_probability      = 0.f;

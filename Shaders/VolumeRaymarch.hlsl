@@ -1,10 +1,10 @@
 #include "Basic.hlsl"
-#if !defined(CLOUD_SHADOW_MAP_FILTER)
+#if !defined(CLOUD_SHADOW_MAP_FILTER) && !defined(FOG_EPIPOLAR_SHADOW_MAP)
 #include "AtmosphereSampling.hlsl"
 #include "BrdfSampling.hlsl"
 #include "CloudSampling.hlsl"
 #include "VolumeSampling.hlsl"
-#endif // !defined(CLOUD_SHADOW_MAP_FILTER)
+#endif // !defined(CLOUD_SHADOW_MAP_FILTER) && !defined(FOG_EPIPOLAR_SHADOW_MAP)
 
 compile_const float hybrid_transmittance_ray_length = 8.0;
 
@@ -46,6 +46,37 @@ void SkipEmptySpaceInTwoDirections(RayDesc ray_desc, inout BoxIntersection inter
 #endif // defined(VOLUME_RAYMARCH) || defined(CLOUD_OPTICAL_DEPTH_VOLUME) || defined(CLOUD_SHADOW_MAP)
 
 #if defined(VOLUME_RAYMARCH)
+float2 ComputeEpipolarParameters(float2 thread_uv, float view_space_ray_direction_z) {
+	float2 ray_direction = thread_uv - scene.fog.sun_direction_uv;
+	float ray_direction_length = length(ray_direction);
+	if (ray_direction_length == 0.0) return 0.0;
+	
+	u32 valid_edge_mask = 0;
+	valid_edge_mask |= Cross2D(float2(0.0, 0.0) - scene.fog.sun_direction_uv, ray_direction) > 0.0 ? 0x81 : 0x0;
+	valid_edge_mask |= Cross2D(float2(1.0, 0.0) - scene.fog.sun_direction_uv, ray_direction) > 0.0 ? 0x12 : 0x0;
+	valid_edge_mask |= Cross2D(float2(0.0, 1.0) - scene.fog.sun_direction_uv, ray_direction) > 0.0 ? 0x48 : 0x0;
+	valid_edge_mask |= Cross2D(float2(1.0, 1.0) - scene.fog.sun_direction_uv, ray_direction) > 0.0 ? 0x24 : 0x0;
+	valid_edge_mask &= ~(valid_edge_mask >> 4) & 0xF;
+	
+	u32 edge_index = valid_edge_mask ? firstbitlow(valid_edge_mask) : 0;
+	
+	float2 sun_direction_uv         = (edge_index & 0x1 ? scene.fog.sun_direction_uv.xy : scene.fog.sun_direction_uv.yx);
+	float2 normalized_ray_direction = (edge_index & 0x1 ? ray_direction.xy : ray_direction.yx) / ray_direction_length;
+	
+	float edge_x = edge_index == 1 || edge_index == 2 ? 1.0 : 0.0;
+	float edge_intersection_t = (edge_x - sun_direction_uv.x) / normalized_ray_direction.x;
+	float edge_t = edge_intersection_t * normalized_ray_direction.y + sun_direction_uv.y;
+	
+	u32 packed_edge_uv_range = scene.fog.epipolar_shadow_u_ranges[edge_index];
+	float2 edge_uv_range = float2(f16tof32(packed_edge_uv_range), f16tof32(packed_edge_uv_range >> 16));
+	
+	float2 parameters = 0.0;
+	parameters.x = lerp(edge_uv_range.x, edge_uv_range.y, edge_t);
+	parameters.y = view_space_ray_direction_z * (ray_direction_length / edge_intersection_t);
+	
+	return parameters;
+}
+
 [ThreadGroupSize(256, 1, 1)]
 void MainCS(uint2 group_id : SV_GroupID, uint thread_index : SV_GroupIndex) {
 	uint2  thread_id = group_id * 16 + MortonDecode(thread_index);
@@ -70,6 +101,7 @@ void MainCS(uint2 group_id : SV_GroupID, uint thread_index : SV_GroupIndex) {
 		intersection = clouds_intersection;
 	}
 	
+	float2 opaque_shadow_epipolar_parameters = 0.0;
 	if (scene.feature_flags & SceneFeatureFlags::Fog) {
 		BoxIntersection fog_intersection = RayBoxIntersection(ray_desc.Origin - scene.fog.world_space_position, ray_desc.Direction, scene.fog.world_space_size, ray_t_max);
 		if (intersection.is_hit) {
@@ -78,6 +110,7 @@ void MainCS(uint2 group_id : SV_GroupID, uint thread_index : SV_GroupIndex) {
 		} else {
 			intersection = fog_intersection;
 		}
+		opaque_shadow_epipolar_parameters = ComputeEpipolarParameters(thread_uv, view_space_ray.direction.z);
 	}
 	
 	float3 scattering = 0.0;
@@ -115,18 +148,29 @@ void MainCS(uint2 group_id : SV_GroupID, uint thread_index : SV_GroupIndex) {
 			}
 			
 			float fog_sun_optical_depth = 0.0;
+			float fog_geometry_shadow   = 1.0;
 			if (fog_density > 0.0) {
 				float3 shadow_view_space_position = mul(scene.clouds.world_to_view, float4(position, 1.0));
 				float4 shadow_clip_space_position = TransformViewToClipSpace(shadow_view_space_position, scene.clouds.view_to_clip_coef);
 				float2 shadow_uv_position = NdcToScreenUv(shadow_clip_space_position.xy);
 				
-				if (all(shadow_uv_position >= 0) && all(shadow_uv_position <= 1.0)) {
+				if (all(shadow_uv_position >= 0.0) && all(shadow_uv_position <= 1.0)) {
 					float3 shadow_map = cloud_shadow_map.SampleLevel(sampler_linear_clamp, shadow_uv_position, 0.0);
 					
 					// During filtering the ordering of min/max depth might get swapped.
 					float min_cloud_depth = min(shadow_map.x, shadow_map.y);
 					float max_cloud_depth = max(shadow_map.x, max(shadow_map.y, min_cloud_depth + (1.0 / 1024.0)));
 					fog_sun_optical_depth = smoothstep(max_cloud_depth, min_cloud_depth, max(shadow_view_space_position.z, 0.0)) * shadow_map.z;
+				}
+				
+				float2 opaque_shadow_uv_position = 0.0;
+				opaque_shadow_uv_position.x = opaque_shadow_epipolar_parameters.x;
+				opaque_shadow_uv_position.y = sqrt((ray_t * opaque_shadow_epipolar_parameters.y) * (1.0 / FogConstants::opaque_shadow_max_depth));
+				opaque_shadow_uv_position.y = max(opaque_shadow_uv_position.y, (0.5 / FogConstants::shadow_map_size));
+				
+				if ((opaque_shadow_uv_position.x >= 0.0) && all(opaque_shadow_uv_position <= 1.0)) {
+					float opaque_depth = fog_epipolar_shadow_map.SampleLevel(sampler_linear_wrap, opaque_shadow_uv_position, 0.0);
+					fog_geometry_shadow = shadow_view_space_position.z > opaque_depth ? 1.0 : 0.0;
 				}
 			}
 			
@@ -147,7 +191,7 @@ void MainCS(uint2 group_id : SV_GroupID, uint thread_index : SV_GroupIndex) {
 			float cloud_scattering_integral = cloud_scattering_coefficients * scattering_integral;
 			float fog_scattering_integral   = fog_scattering_coefficients   * scattering_integral;
 			
-			scattering.x += exp(-cloud_sun_optical_depth) * cloud_scattering_integral + exp(-fog_sun_optical_depth) * fog_scattering_integral;
+			scattering.x += exp(-cloud_sun_optical_depth) * cloud_scattering_integral + exp(-fog_sun_optical_depth) * fog_scattering_integral * fog_geometry_shadow;
 			scattering.y += cloud_radiance_transfer.x     * cloud_scattering_integral + fog_radiance_transfer.x     * fog_scattering_integral;
 			scattering.z += cloud_radiance_transfer.y     * cloud_scattering_integral + fog_radiance_transfer.y     * fog_scattering_integral;
 			transmittance *= slice_transmittance;
@@ -295,6 +339,63 @@ RayDesc CreatePrimaryRay(float3 world_space_position, inout uint hash) {
 	return ray_desc;
 }
 #endif // defined(CLOUD_RADIANCE_TRANSFER_VOLUME) || defined(FOG_RADIANCE_TRANSFER_VOLUME)
+
+
+#if defined(FOG_EPIPOLAR_SHADOW_MAP)
+#include "LightSampling.hlsl"
+
+[ThreadGroupSize(256, 1, 1)]
+void MainCS(uint2 group_id : SV_GroupID, uint thread_index : SV_GroupIndex) {
+	uint2  thread_id = group_id * 16 + MortonDecode(thread_index);
+	float2 thread_uv = (thread_id + 0.5) / FogConstants::shadow_map_size;
+	
+	uint edge_index = 0;
+	float2 edge_uv_range = 0.0;
+	for (uint i = 0; i < 4; i += 1) {
+		uint packed_edge_uv_range = scene.fog.epipolar_shadow_u_ranges[i];
+		edge_uv_range = float2(f16tof32(packed_edge_uv_range), f16tof32(packed_edge_uv_range >> 16));
+		
+		float range_min = min(edge_uv_range.x, edge_uv_range.y);
+		float range_max = max(edge_uv_range.x, edge_uv_range.y);
+		
+		if (thread_uv.x >= range_min && thread_uv.x < range_max) {
+			edge_index = i;
+			break;
+		}
+	}
+	
+	float edge_t = saturate((thread_uv.x - edge_uv_range.x) / (edge_uv_range.y - edge_uv_range.x));
+	float view_space_depth = Pow2(thread_uv.y) * FogConstants::opaque_shadow_max_depth;
+	
+	float2 position_uv = float2(edge_t, edge_index == 1 || edge_index == 2 ? 1.0 : 0.0);
+	position_uv = edge_index & 0x1 ? position_uv.yx : position_uv.xy;
+	
+	float3 view_space_position  = float3(ScreenUvToNdc(position_uv) * scene.clip_to_view_coef.xy * view_space_depth, view_space_depth);
+	float3 world_space_position = mul(scene.view_to_world, float4(view_space_position, 1.0));
+	float3 shadow_view_space_position = mul(scene.clouds.world_to_view, float4(world_space_position, 1.0));
+	
+	float  ray_length    = -scene.clouds.clip_to_view_coef.z;
+	float3 ray_direction = -scene.atmosphere.world_space_sun_direction;
+	float3 ray_origin    = world_space_position + (shadow_view_space_position.z - ray_length) * ray_direction;
+	
+	RayQuery<
+		RAY_FLAG_CULL_NON_OPAQUE |
+		RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES |
+		RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH |
+		RAY_FLAG_NONE
+	> ray_query;
+	
+	RayDesc ray_desc = ShadowSampler::CreateShadowRay(ray_origin, ray_direction, ray_length, 0.0);
+	
+	ray_query.TraceRayInline(scene_tlas, 0, 0xFF, ray_desc);
+	
+	while (ray_query.Proceed()) {
+		
+	}
+	
+	fog_epipolar_shadow_map[thread_id] = ray_length - ray_query.CommittedRayT();
+}
+#endif // defined(FOG_EPIPOLAR_SHADOW_MAP)
 
 
 #if defined(CLOUD_RADIANCE_TRANSFER_VOLUME)

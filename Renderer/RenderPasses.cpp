@@ -29,6 +29,8 @@ static void BuildResourceTable(RecordContext* record_context, WorldEntitySystem*
 	table.Set(ID::FogRadianceTransferVolume0, TextureSize(TextureFormat::R16G16_FLOAT, FogConstants::lighting_volume_size));
 	table.Set(ID::FogRadianceTransferVolume1, TextureSize(TextureFormat::R16G16_FLOAT, FogConstants::lighting_volume_size));
 	
+	table.Set(ID::FogEpipolarShadowMap, TextureSize(TextureFormat::R32_FLOAT, uint2(FogConstants::shadow_map_size, FogConstants::shadow_map_size)));
+	
 	table.Set(ID::CloudShadowMap0, TextureSize(TextureFormat::R11G11B10_FLOAT, uint2(CloudConstants::shadow_map_size, CloudConstants::shadow_map_size)));
 	table.Set(ID::CloudShadowMap1, TextureSize(TextureFormat::R11G11B10_FLOAT, uint2(CloudConstants::shadow_map_size, CloudConstants::shadow_map_size)));
 	table.Set(ID::TransientCloudShadowMap, TextureSize(TextureFormat::R11G11B10_FLOAT, uint2(CloudConstants::shadow_map_size, CloudConstants::shadow_map_size)));
@@ -385,6 +387,58 @@ static void CreateSceneConstants(RecordContext* record_context, uint2 render_tar
 	scene.visible_light_tile_list_size = DivideAndRoundUp(render_target_size, LightingConstants::visible_light_tile_size);
 	scene.wrs_min_light_weight = world_entity.lighting_settings->wrs_min_light_weight;
 	
+	// TODO: Support orthographic cameras.
+	if (Math::IsPerspectiveMatrix(scene.view_to_clip_coef)) {
+		compile_const float2 corners_uv[4] = {
+			float2(0.f, 0.f),
+			float2(1.f, 0.f),
+			float2(0.f, 1.f),
+			float2(1.f, 1.f),
+		};
+		
+		compile_const float shadow_map_size     = (float)FogConstants::shadow_map_size;
+		compile_const float inv_shadow_map_size = 1.f / shadow_map_size;
+		
+		float3 world_space_direction = scene.atmosphere.world_space_sun_direction;
+		float3 view_space_direction  = scene.world_to_view * float4(world_space_direction, 0.f);
+		float4 clip_space_direction  = Math::TransformViewToClipSpaceDirection(view_space_direction, scene.view_to_clip_coef);
+		
+		float2 sun_direction_uv = Math::NdcToScreenUv(clip_space_direction.xy / clip_space_direction.w);
+		scene.fog.sun_direction_uv = sun_direction_uv;
+		
+		u32 valid_edge_mask = 0;
+		valid_edge_mask |= Math::Cross(corners_uv[0] - sun_direction_uv, corners_uv[1] - sun_direction_uv) > 0.f ? 0x1 : 0x0;
+		valid_edge_mask |= Math::Cross(corners_uv[1] - sun_direction_uv, corners_uv[3] - sun_direction_uv) > 0.f ? 0x2 : 0x0;
+		valid_edge_mask |= Math::Cross(corners_uv[3] - sun_direction_uv, corners_uv[2] - sun_direction_uv) > 0.f ? 0x4 : 0x0;
+		valid_edge_mask |= Math::Cross(corners_uv[2] - sun_direction_uv, corners_uv[0] - sun_direction_uv) > 0.f ? 0x8 : 0x0;
+		
+		float edge_texel_sizes[4] = {};
+		float edge_texel_size_sum = 0.f;
+		for (u32 i = 0; i < 4; i += 1) {
+			edge_texel_sizes[i] = edge_texel_size_sum;
+			
+			bool is_valid_edge = (valid_edge_mask & (1u << i)) != 0;
+			edge_texel_size_sum += is_valid_edge ? (float)render_target_size[i & 0x1] : 0.f;
+		}
+		
+		float epipolar_shadow_u_ranges[5] = {};
+		for (u32 i = 0; i < 4; i += 1) {
+			epipolar_shadow_u_ranges[i] = roundf((edge_texel_sizes[i] / edge_texel_size_sum) * shadow_map_size) * inv_shadow_map_size;
+		}
+		epipolar_shadow_u_ranges[4] = 1.f;
+		
+		for (u32 i = 0; i < 4; i += 1) {
+			auto packed_range = Math::EncodeR16G16_FLOAT(float2(epipolar_shadow_u_ranges[i], epipolar_shadow_u_ranges[i + 1]));
+			
+			// Flip the direction of the bottom and left edges.
+			packed_range = i >= 2 ? float16x2(packed_range.y, packed_range.x) : packed_range;
+			
+			memcpy(&scene.fog.epipolar_shadow_u_ranges[i], &packed_range, sizeof(u32));
+		}
+	} else {
+		scene.fog.sun_direction_uv         = {};
+		scene.fog.epipolar_shadow_u_ranges = {};
+	}
 	
 	auto gpu_scene_constants = AllocateGpuComponentUploadBuffer(record_context, 1, world_entity.gpu_scene_constants);
 	AppendGpuTransferCommand(gpu_scene_constants, 0, scene);
@@ -561,6 +615,7 @@ void BuildRenderPassesForFrame(RendererContext* renderer_context, RecordContext*
 			render_passes.Add<CloudOpticalDepthVolumeRenderPass>();
 			render_passes.Add<RadianceTransferVolumeRenderPass>();
 			render_passes.Add<CloudShadowMapFilterRenderPass>();
+			render_passes.Add<FogEpipolarShadowMapRenderPass>();
 		}
 	}
 	

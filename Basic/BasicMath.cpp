@@ -72,6 +72,20 @@ float4 Math::TransformViewToClipSpace(const float3& view_space_position, const f
 	return result;
 }
 
+float4 Math::TransformViewToClipSpaceDirection(const float3& view_space_direction, const float4& view_to_clip_coef) {
+	float4 result;
+	result.xy = view_space_direction.xy * view_to_clip_coef.xy;
+	
+	if (Math::IsPerspectiveMatrix(view_to_clip_coef)) {
+		result.z = 0.f;
+		result.w = view_space_direction.z;
+	} else {
+		result.z = view_space_direction.z * view_to_clip_coef.z;
+		result.w = 0.f;
+	}
+	
+	return result;
+}
 
 Math::RayInfo Math::RayInfoFromNdc(float2 ndc, const float4& clip_to_view_coef) {
 	Math::RayInfo result;

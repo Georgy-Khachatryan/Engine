@@ -157,3 +157,17 @@ void RadianceTransferVolumeRenderPass::RecordPass(RecordContext* record_context)
 	CmdDispatchIndirect(record_context, GpuAddress(VirtualResourceID::CloudCullingIndirectArguments, indirect_arguments_offset * sizeof(uint4)));
 }
 
+void FogEpipolarShadowMapRenderPass::CreatePipelines(PipelineLibrary* lib) {
+	pipeline_id = CreateComputePipeline(lib, VolumeRaymarchShadersID, VolumeRaymarchShaders::FogEpipolarShadowMap);
+}
+
+void FogEpipolarShadowMapRenderPass::RecordPass(RecordContext* record_context) {
+	auto& descriptor_table = AllocateDescriptorTable(record_context, root_signature.descriptor_table);
+	CmdSetRootSignature(record_context, root_signature);
+	CmdSetPipelineState(record_context, pipeline_id);
+	
+	CmdSetRootArgument(record_context, root_signature.descriptor_table, descriptor_table);
+	CmdSetRootArgument(record_context, root_signature.scene, VirtualResourceID::SceneConstants);
+	
+	CmdDispatch(record_context, DivideAndRoundUp(uint2(FogConstants::shadow_map_size, FogConstants::shadow_map_size), 16u));
+}
