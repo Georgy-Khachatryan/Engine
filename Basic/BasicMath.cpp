@@ -18,7 +18,7 @@ float4 Math::PerspectiveViewToClip(float vertical_fov, float2 viewport_size, flo
 	
 	float4 view_to_clip_coef;
 	view_to_clip_coef.x = inv_tan_half_fov * aspect_ratio;
-	view_to_clip_coef.y = -inv_tan_half_fov;
+	view_to_clip_coef.y = inv_tan_half_fov;
 	view_to_clip_coef.z = near_depth;
 	view_to_clip_coef.w = 0.f;
 	
@@ -37,7 +37,7 @@ float4 Math::PerspectiveViewToClip(float vertical_fov, float2 viewport_size, flo
 float4 Math::OrthographicViewToClip(float2 size, float far_depth) {
 	float4 view_to_clip_coef;
 	view_to_clip_coef.x = 2.f / size.x;
-	view_to_clip_coef.y = -2.f / size.y;
+	view_to_clip_coef.y = 2.f / size.y;
 	view_to_clip_coef.z = -1.f / far_depth;
 	view_to_clip_coef.w = 1.f;
 	

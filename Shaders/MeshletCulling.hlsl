@@ -224,8 +224,8 @@ bool FrustumCullClipSpaceBox(ClipSpaceBoxInfo clip_space_box) {
 bool OcclusionCullClipSpaceBox(ClipSpaceBoxInfo clip_space_box) {
 	if (clip_space_box.clips_near_plane) return true;
 	
-	float2 uv_min = saturate(NdcToScreenUv(float2(clip_space_box.ndc_min.x, clip_space_box.ndc_max.y)));
-	float2 uv_max = saturate(NdcToScreenUv(float2(clip_space_box.ndc_max.x, clip_space_box.ndc_min.y)));
+	float2 uv_min = saturate(NdcToScreenUv(clip_space_box.ndc_min));
+	float2 uv_max = saturate(NdcToScreenUv(clip_space_box.ndc_max));
 	
 	// Shrink wrap UV bounds around pixel centers.
 	uv_min = (round(uv_min * scene.render_target_size) + 0.5) * scene.inv_render_target_size;

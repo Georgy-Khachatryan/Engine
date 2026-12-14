@@ -100,12 +100,9 @@ void ImGuiRenderPass::RecordPass(RecordContext* record_context) {
 	CmdSetPipelineState(record_context, render_target_size.format == TextureFormat::R8G8B8A8_UNORM_SRGB ? sdr_pipeline_id : hdr_pipeline_id);
 	
 	
-	auto display_min = float2(draw_data->DisplayPos.x, draw_data->DisplayPos.y + draw_data->DisplaySize.y);
-	auto display_max = float2(draw_data->DisplayPos.x + draw_data->DisplaySize.x, draw_data->DisplayPos.y);
-	
 	ImGuiPushConstants constants;
-	constants.view_to_clip_coef.xy = float2(2.f, -2.f) / float2(draw_data->DisplaySize);
-	constants.view_to_clip_coef.zw = (display_min + display_max) / (display_min - display_max);
+	constants.view_to_clip_coef.xy = float2(2.f, 2.f) / float2(draw_data->DisplaySize);
+	constants.view_to_clip_coef.zw = -float2(draw_data->DisplayPos) * constants.view_to_clip_coef.xy - 1.f;
 	
 	CmdSetRootArgument(record_context, root_signature.constants, constants);
 	CmdSetRootArgument(record_context, root_signature.descriptor_table, descriptor_table);

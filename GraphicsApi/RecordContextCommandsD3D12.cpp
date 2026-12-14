@@ -228,10 +228,10 @@ static void CmdSetRenderTargetsD3D12(CmdSetRenderTargetsPacket* packet, ID3D12Gr
 
 static void CmdSetViewportD3D12(CmdSetViewportAndScissorPacket* packet, ID3D12GraphicsCommandList7* command_list) {
 	D3D12_VIEWPORT viewport = {};
-	viewport.TopLeftX = (float)packet->min.x;
-	viewport.TopLeftY = (float)packet->min.y;
-	viewport.Width    = (float)(packet->max.x - packet->min.x);
-	viewport.Height   = (float)(packet->max.y - packet->min.y);
+	viewport.TopLeftX = +(float)packet->min.x;
+	viewport.TopLeftY = +(float)packet->max.y;
+	viewport.Width    = +(float)(packet->max.x - packet->min.x);
+	viewport.Height   = -(float)(packet->max.y - packet->min.y);
 	viewport.MinDepth = 0.f;
 	viewport.MaxDepth = 1.f;
 	command_list->RSSetViewports(1, &viewport);

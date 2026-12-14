@@ -90,10 +90,10 @@ BarycentricsWithDerivatives ComputeBarycentricsWithDerivatives(float4 v0, float4
 	ddy_sum *= (2.0 * inv_render_target_size.y);
 	
 	float interp_w_ddx = 1.0 / (interp_inv_w + ddx_sum);
-	float interp_w_ddy = 1.0 / (interp_inv_w - ddy_sum);
+	float interp_w_ddy = 1.0 / (interp_inv_w + ddy_sum);
 	
 	result.barycentrics_ddx = interp_w_ddx * (result.barycentrics * interp_inv_w + result.barycentrics_ddx) - result.barycentrics;
-	result.barycentrics_ddy = interp_w_ddy * (result.barycentrics * interp_inv_w - result.barycentrics_ddy) - result.barycentrics;  
+	result.barycentrics_ddy = interp_w_ddy * (result.barycentrics * interp_inv_w + result.barycentrics_ddy) - result.barycentrics;  
 	
 	return result;
 }

@@ -202,8 +202,8 @@ namespace Math {
 	float4 TransformViewToClipSpace(const float3& view_space_position, const float4& view_to_clip_coef);
 	float4 TransformViewToClipSpaceDirection(const float3& view_space_direction, const float4& view_to_clip_coef);
 	
-	inline float2 NdcToScreenUv(const float2& ndc) { return float2(ndc.x * 0.5f + 0.5f, 0.5f - ndc.y * 0.5f); }
-	inline float2 ScreenUvToNdc(const float2& uv)  { return float2(uv.x * 2.f - 1.f, 1.f - uv.y * 2.f); }
+	inline float2 NdcToScreenUv(const float2& ndc) { return ndc * 0.5f + 0.5f; }
+	inline float2 ScreenUvToNdc(const float2& uv)  { return uv  * 2.0f - 1.0f; }
 	
 	RayInfo RayInfoFromNdc(float2 ndc, const float4& clip_to_view_coef);
 	RayInfo RayInfoFromScreenUv(float2 uv, const float4& clip_to_view_coef);

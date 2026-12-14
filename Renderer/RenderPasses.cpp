@@ -210,7 +210,7 @@ static void CreateSceneConstants(RecordContext* record_context, uint2 render_tar
 	if (world_entity.anti_aliasing_settings->method != AntiAliasingMethod::None) {
 		u32 jitter_frame_index = (record_context->frame_index % 16);
 		scene.jitter_offset_pixels = float2(Math::HaltonSequence(jitter_frame_index, 2), Math::HaltonSequence(jitter_frame_index, 3)) - 0.5f;
-		scene.jitter_offset_ndc    = scene.jitter_offset_pixels * float2(2.f, -2.f) / scene.render_target_size;
+		scene.jitter_offset_ndc    = scene.jitter_offset_pixels * float2(2.f, 2.f) / scene.render_target_size;
 	} else {
 		scene.jitter_offset_pixels = 0.f;
 		scene.jitter_offset_ndc    = 0.f;

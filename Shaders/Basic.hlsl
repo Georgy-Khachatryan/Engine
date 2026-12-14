@@ -297,11 +297,11 @@ bool WaveIsHighestMatchingLane(uint4 match_mask) {
 	return highest_lane_index == WaveGetLaneIndex();
 }
 
-float2 NdcToScreenUv(float2 ndc) { return float2(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5); }
-float2 ScreenUvToNdc(float2 uv)  { return float2(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0); }
+float2 NdcToScreenUv(float2 ndc) { return ndc * 0.5 + 0.5; }
+float2 ScreenUvToNdc(float2 uv)  { return uv  * 2.0 - 1.0; }
 
-float2 NdcToScreenUvDirection(float2 ndc) { return float2(ndc.x * 0.5, ndc.y * -0.5); }
-float2 ScreenUvToNdcDirection(float2 uv)  { return float2(uv.x * 2.0, uv.y * -2.0); }
+float2 NdcToScreenUvDirection(float2 ndc) { return ndc * 0.5; }
+float2 ScreenUvToNdcDirection(float2 uv)  { return uv  * 2.0; }
 
 float2 LutParametersToUv(float2 parameters, uint2 lut_size) { return (parameters * (lut_size - 1) + 0.5) * (1.0 / lut_size); }
 
