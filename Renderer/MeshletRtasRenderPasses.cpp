@@ -4,7 +4,7 @@
 #include "MeshletStreamingSystem.h"
 
 void MeshletRtasDecodeVertexBufferRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, MeshletRtasShadersID, MeshletRtasShaders::MeshletRtasDecodeVertexBuffer);
+	pipeline_id = CreateComputePipeline(lib, MeshletRtasShaders::MeshletRtasDecodeVertexBuffer);
 }
 
 void MeshletRtasDecodeVertexBufferRenderPass::RecordPass(RecordContext* record_context) {
@@ -53,7 +53,7 @@ void MeshletRtasDecodeVertexBufferRenderPass::RecordPass(RecordContext* record_c
 }
 
 void MeshletRtasBuildRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, MeshletRtasShadersID, MeshletRtasShaders::MeshletRtasBuildIndirectArguments);
+	pipeline_id = CreateComputePipeline(lib, MeshletRtasShaders::MeshletRtasBuildIndirectArguments);
 }
 
 void MeshletRtasBuildRenderPass::RecordPass(RecordContext* record_context) {
@@ -93,7 +93,7 @@ void MeshletRtasBuildRenderPass::RecordPass(RecordContext* record_context) {
 }
 
 void MeshletRtasWriteOffsetsRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, MeshletRtasShadersID, MeshletRtasShaders::MeshletRtasWriteOffsets);
+	pipeline_id = CreateComputePipeline(lib, MeshletRtasShaders::MeshletRtasWriteOffsets);
 }
 
 void MeshletRtasWriteOffsetsRenderPass::RecordPass(RecordContext* record_context) {
@@ -129,7 +129,7 @@ void MeshletRtasWriteOffsetsRenderPass::RecordPass(RecordContext* record_context
 }
 
 void MeshletRtasUpdateOffsetsRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, MeshletRtasShadersID, MeshletRtasShaders::MeshletRtasUpdateOffsets);
+	pipeline_id = CreateComputePipeline(lib, MeshletRtasShaders::MeshletRtasUpdateOffsets);
 }
 
 void MeshletRtasUpdateOffsetsRenderPass::RecordPass(RecordContext* record_context) {
@@ -168,7 +168,7 @@ void MeshletRtasUpdateOffsetsRenderPass::RecordPass(RecordContext* record_contex
 
 
 void MeshletBlasBuildIndirectArgumentsRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, MeshletRtasShadersID, MeshletRtasShaders::MeshletBlasBuildIndirectArguments);
+	pipeline_id = CreateComputePipeline(lib, MeshletRtasShaders::MeshletBlasBuildIndirectArguments);
 }
 
 void MeshletBlasBuildIndirectArgumentsRenderPass::RecordPass(RecordContext* record_context) {
@@ -191,7 +191,7 @@ void MeshletBlasBuildIndirectArgumentsRenderPass::RecordPass(RecordContext* reco
 
 
 void MeshletBlasWriteAddressesRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, MeshletRtasShadersID, MeshletRtasShaders::MeshletBlasWriteAddresses);
+	pipeline_id = CreateComputePipeline(lib, MeshletRtasShaders::MeshletBlasWriteAddresses);
 }
 
 void MeshletBlasWriteAddressesRenderPass::RecordPass(RecordContext* record_context) {
@@ -224,7 +224,7 @@ void MeshletBlasWriteAddressesRenderPass::RecordPass(RecordContext* record_conte
 
 
 void BuildTlasRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, MeshletRtasShadersID, MeshletRtasShaders::BuildMeshEntityInstances);
+	pipeline_id = CreateComputePipeline(lib, MeshletRtasShaders::BuildMeshEntityInstances);
 }
 
 void BuildTlasRenderPass::RecordPass(RecordContext* record_context) {

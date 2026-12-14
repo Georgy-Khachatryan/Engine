@@ -3,7 +3,7 @@
 #include "GraphicsApi/RecordContext.h"
 
 void TransmittanceLutRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, AtmosphereShadersID, AtmosphereShaders::TransmittanceLut);
+	pipeline_id = CreateComputePipeline(lib, AtmosphereShaders::TransmittanceLut);
 }
 
 void TransmittanceLutRenderPass::RecordPass(RecordContext* record_context) {
@@ -18,7 +18,7 @@ void TransmittanceLutRenderPass::RecordPass(RecordContext* record_context) {
 }
 
 void MultipleScatteringLutRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, AtmosphereShadersID, AtmosphereShaders::MultipleScatteringLut);
+	pipeline_id = CreateComputePipeline(lib, AtmosphereShaders::MultipleScatteringLut);
 }
 
 void MultipleScatteringLutRenderPass::RecordPass(RecordContext* record_context) {
@@ -33,8 +33,8 @@ void MultipleScatteringLutRenderPass::RecordPass(RecordContext* record_context) 
 }
 
 void SkyPanoramaLutRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id_sky_panorama_lut       = CreateComputePipeline(lib, AtmosphereShadersID, AtmosphereShaders::SkyPanoramaLut);
-	pipeline_id_average_sky_irradiance = CreateComputePipeline(lib, AtmosphereShadersID, AtmosphereShaders::AverageSkyIrradiance);
+	pipeline_id_sky_panorama_lut       = CreateComputePipeline(lib, AtmosphereShaders::SkyPanoramaLut);
+	pipeline_id_average_sky_irradiance = CreateComputePipeline(lib, AtmosphereShaders::AverageSkyIrradiance);
 }
 
 void SkyPanoramaLutRenderPass::RecordPass(RecordContext* record_context) {
@@ -52,7 +52,7 @@ void SkyPanoramaLutRenderPass::RecordPass(RecordContext* record_context) {
 }
 
 void AtmosphereCompositeRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, AtmosphereShadersID, AtmosphereShaders::AtmosphereComposite);
+	pipeline_id = CreateComputePipeline(lib, AtmosphereShaders::AtmosphereComposite);
 }
 
 void AtmosphereCompositeRenderPass::RecordPass(RecordContext* record_context) {

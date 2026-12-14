@@ -4,7 +4,7 @@
 
 
 void CloudEntityCullingRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, CloudVolumeShadersID, CloudVolumeShaders::CloudEntityCulling);
+	pipeline_id = CreateComputePipeline(lib, CloudVolumeShaders::CloudEntityCulling);
 }
 
 void CloudEntityCullingRenderPass::RecordPass(RecordContext* record_context) {
@@ -22,7 +22,7 @@ void CloudEntityCullingRenderPass::RecordPass(RecordContext* record_context) {
 }
 
 void CloudCullingRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, CloudVolumeShadersID, CloudVolumeShaders::CloudCulling);
+	pipeline_id = CreateComputePipeline(lib, CloudVolumeShaders::CloudCulling);
 }
 
 void CloudCullingRenderPass::RecordPass(RecordContext* record_context) {
@@ -40,7 +40,7 @@ void CloudCullingRenderPass::RecordPass(RecordContext* record_context) {
 }
 
 void BuildCloudUpdateListRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, CloudVolumeShadersID, CloudVolumeShaders::BuildCloudUpdateList);
+	pipeline_id = CreateComputePipeline(lib, CloudVolumeShaders::BuildCloudUpdateList);
 }
 
 void BuildCloudUpdateListRenderPass::RecordPass(RecordContext* record_context) {
@@ -55,7 +55,7 @@ void BuildCloudUpdateListRenderPass::RecordPass(RecordContext* record_context) {
 }
 
 void CompositeCloudVolumeRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, CloudVolumeShadersID, CloudVolumeShaders::CompositeCloudVolume);
+	pipeline_id = CreateComputePipeline(lib, CloudVolumeShaders::CompositeCloudVolume);
 }
 
 void CompositeCloudVolumeRenderPass::RecordPass(RecordContext* record_context) {
@@ -71,7 +71,7 @@ void CompositeCloudVolumeRenderPass::RecordPass(RecordContext* record_context) {
 }
 
 void BuildCloudVolumeMaskRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, CloudVolumeShadersID, CloudVolumeShaders::BuildCloudVolumeMask);
+	pipeline_id = CreateComputePipeline(lib, CloudVolumeShaders::BuildCloudVolumeMask);
 }
 
 void BuildCloudVolumeMaskRenderPass::RecordPass(RecordContext* record_context) {
@@ -87,7 +87,7 @@ void BuildCloudVolumeMaskRenderPass::RecordPass(RecordContext* record_context) {
 
 
 void VolumeRaymarchRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, VolumeRaymarchShadersID, VolumeRaymarchShaders::VolumeRaymarch);
+	pipeline_id = CreateComputePipeline(lib, VolumeRaymarchShaders::VolumeRaymarch);
 }
 
 void VolumeRaymarchRenderPass::RecordPass(RecordContext* record_context) {
@@ -103,8 +103,8 @@ void VolumeRaymarchRenderPass::RecordPass(RecordContext* record_context) {
 }
 
 void CloudOpticalDepthVolumeRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id_optical_depth_volume = CreateComputePipeline(lib, VolumeRaymarchShadersID, VolumeRaymarchShaders::CloudOpticalDepthVolume);
-	pipeline_id_shadow_map           = CreateComputePipeline(lib, VolumeRaymarchShadersID, VolumeRaymarchShaders::CloudShadowMap);
+	pipeline_id_optical_depth_volume = CreateComputePipeline(lib, VolumeRaymarchShaders::CloudOpticalDepthVolume);
+	pipeline_id_shadow_map           = CreateComputePipeline(lib, VolumeRaymarchShaders::CloudShadowMap);
 }
 
 void CloudOpticalDepthVolumeRenderPass::RecordPass(RecordContext* record_context) {
@@ -123,7 +123,7 @@ void CloudOpticalDepthVolumeRenderPass::RecordPass(RecordContext* record_context
 }
 
 void CloudShadowMapFilterRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, VolumeRaymarchShadersID, VolumeRaymarchShaders::CloudShadowMapFilter);
+	pipeline_id = CreateComputePipeline(lib, VolumeRaymarchShaders::CloudShadowMapFilter);
 }
 
 void CloudShadowMapFilterRenderPass::RecordPass(RecordContext* record_context) {
@@ -138,8 +138,8 @@ void CloudShadowMapFilterRenderPass::RecordPass(RecordContext* record_context) {
 }
 
 void RadianceTransferVolumeRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id_cloud_radiance_transfer_volume = CreateComputePipeline(lib, VolumeRaymarchShadersID, VolumeRaymarchShaders::CloudRadianceTransferVolume);
-	pipeline_id_fog_radiance_transfer_volume   = CreateComputePipeline(lib, VolumeRaymarchShadersID, VolumeRaymarchShaders::FogRadianceTransferVolume);
+	pipeline_id_cloud_radiance_transfer_volume = CreateComputePipeline(lib, VolumeRaymarchShaders::CloudRadianceTransferVolume);
+	pipeline_id_fog_radiance_transfer_volume   = CreateComputePipeline(lib, VolumeRaymarchShaders::FogRadianceTransferVolume);
 }
 
 void RadianceTransferVolumeRenderPass::RecordPass(RecordContext* record_context) {
@@ -158,7 +158,7 @@ void RadianceTransferVolumeRenderPass::RecordPass(RecordContext* record_context)
 }
 
 void FogEpipolarShadowMapRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, VolumeRaymarchShadersID, VolumeRaymarchShaders::FogEpipolarShadowMap);
+	pipeline_id = CreateComputePipeline(lib, VolumeRaymarchShaders::FogEpipolarShadowMap);
 }
 
 void FogEpipolarShadowMapRenderPass::RecordPass(RecordContext* record_context) {

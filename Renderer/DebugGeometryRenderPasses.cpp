@@ -242,7 +242,7 @@ void DebugGeometryRenderPass::CreatePipelines(PipelineLibrary* lib) {
 	pipeline.depth_stencil.format = TextureFormat::D32_FLOAT;
 	pipeline.rasterizer.cull_mode = PipelineRasterizer::CullMode::Back;
 	
-	pipeline_id = CreateGraphicsPipeline(lib, pipeline, DebugGeometryShadersID);
+	pipeline_id = CreateGraphicsPipeline<DebugGeometryShaders>(lib, pipeline);
 }
 
 void DebugGeometryRenderPass::RecordPass(RecordContext* record_context) {
@@ -327,7 +327,7 @@ void DebugGeometryClearBuffersRenderPass::RecordPass(RecordContext* record_conte
 
 
 void DebugVisualizationRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, DebugVisualizationShadersID, DebugVisualizationShaders::DebugVisualization);
+	pipeline_id = CreateComputePipeline(lib, DebugVisualizationShaders::DebugVisualization);
 }
 
 void DebugVisualizationRenderPass::RecordPass(RecordContext* record_context) {
@@ -346,7 +346,7 @@ void DebugVisualizationRenderPass::RecordPass(RecordContext* record_context) {
 }
 
 void DebugReadbackRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, DebugVisualizationShadersID, DebugVisualizationShaders::DebugReadback);
+	pipeline_id = CreateComputePipeline(lib, DebugVisualizationShaders::DebugReadback);
 }
 
 void DebugReadbackRenderPass::RecordPass(RecordContext* record_context) {
@@ -366,7 +366,7 @@ void DebugReadbackRenderPass::RecordPass(RecordContext* record_context) {
 }
 
 void DebugScreenshotReadbackRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, DebugVisualizationShadersID, DebugVisualizationShaders::DebugScreenshot);
+	pipeline_id = CreateComputePipeline(lib, DebugVisualizationShaders::DebugScreenshot);
 }
 
 void DebugScreenshotReadbackRenderPass::RecordPass(RecordContext* record_context) {

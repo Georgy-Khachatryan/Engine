@@ -3,7 +3,7 @@
 #include "GraphicsApi/RecordContext.h"
 
 void ReferencePathTracerRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateRaytracingPipeline(lib, ReferencePathTracerShadersID, ReferencePathTracerShaders::ReferencePathTracer);
+	pipeline_id = CreateRaytracingPipeline(lib, ReferencePathTracerShaders::ReferencePathTracer);
 }
 
 void ReferencePathTracerRenderPass::RecordPass(RecordContext* record_context) {
@@ -18,7 +18,7 @@ void ReferencePathTracerRenderPass::RecordPass(RecordContext* record_context) {
 }
 
 void EnergyCompensationLutRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, ReferencePathTracerShadersID, ReferencePathTracerShaders::EnergyCompensationLUT);
+	pipeline_id = CreateComputePipeline(lib, ReferencePathTracerShaders::EnergyCompensationLUT);
 }
 
 void EnergyCompensationLutRenderPass::RecordPass(RecordContext* record_context) {

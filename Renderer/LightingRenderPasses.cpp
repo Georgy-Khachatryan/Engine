@@ -4,7 +4,7 @@
 
 
 void DeferredLightingRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, DeferredLightingShadersID, DeferredLightingShaders::DeferredLighting);
+	pipeline_id = CreateComputePipeline(lib, DeferredLightingShaders::DeferredLighting);
 }
 
 void DeferredLightingRenderPass::RecordPass(RecordContext* record_context) {
@@ -20,7 +20,7 @@ void DeferredLightingRenderPass::RecordPass(RecordContext* record_context) {
 }
 
 void BuildVisibleLightTileListRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, DeferredLightingShadersID, DeferredLightingShaders::BuildVisibleLightTileList);
+	pipeline_id = CreateComputePipeline(lib, DeferredLightingShaders::BuildVisibleLightTileList);
 }
 
 void BuildVisibleLightTileListRenderPass::RecordPass(RecordContext* record_context) {
@@ -36,7 +36,7 @@ void BuildVisibleLightTileListRenderPass::RecordPass(RecordContext* record_conte
 }
 
 void IndirectDiffuseRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, IndirectLightingShadersID, IndirectLightingShaders::IndirectDiffuse);
+	pipeline_id = CreateComputePipeline(lib, IndirectLightingShaders::IndirectDiffuse);
 }
 
 void IndirectDiffuseRenderPass::RecordPass(RecordContext* record_context) {
@@ -52,7 +52,7 @@ void IndirectDiffuseRenderPass::RecordPass(RecordContext* record_context) {
 }
 
 void IndirectSpecularRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, IndirectLightingShadersID, IndirectLightingShaders::IndirectSpecular);
+	pipeline_id = CreateComputePipeline(lib, IndirectLightingShaders::IndirectSpecular);
 }
 
 void IndirectSpecularRenderPass::RecordPass(RecordContext* record_context) {
@@ -69,7 +69,7 @@ void IndirectSpecularRenderPass::RecordPass(RecordContext* record_context) {
 
 
 void UpdateRadianceHashTableRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, IndirectLightingShadersID, IndirectLightingShaders::UpdateRadianceHashTable);
+	pipeline_id = CreateComputePipeline(lib, IndirectLightingShaders::UpdateRadianceHashTable);
 }
 
 void UpdateRadianceHashTableRenderPass::RecordPass(RecordContext* record_context) {
@@ -84,7 +84,7 @@ void UpdateRadianceHashTableRenderPass::RecordPass(RecordContext* record_context
 }
 
 void UpdateCdfHashTableRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, IndirectLightingShadersID, IndirectLightingShaders::UpdateCdfHashTable);
+	pipeline_id = CreateComputePipeline(lib, IndirectLightingShaders::UpdateCdfHashTable);
 }
 
 void UpdateCdfHashTableRenderPass::RecordPass(RecordContext* record_context) {
@@ -99,7 +99,7 @@ void UpdateCdfHashTableRenderPass::RecordPass(RecordContext* record_context) {
 }
 
 void IndirectDiffuseTileCdfRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, IndirectLightingShadersID, IndirectLightingShaders::IndirectDiffuseTileCDF);
+	pipeline_id = CreateComputePipeline(lib, IndirectLightingShaders::IndirectDiffuseTileCDF);
 }
 
 void IndirectDiffuseTileCdfRenderPass::RecordPass(RecordContext* record_context) {
@@ -120,7 +120,7 @@ void IndirectDiffuseTileCdfRenderPass::RecordPass(RecordContext* record_context)
 
 
 void DenoiserDisocclusionMaskRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, LightingDenoiserShadersID, LightingDenoiserShaders::DisocclusionMask);
+	pipeline_id = CreateComputePipeline(lib, LightingDenoiserShaders::DisocclusionMask);
 }
 
 void DenoiserDisocclusionMaskRenderPass::RecordPass(RecordContext* record_context) {
@@ -136,7 +136,7 @@ void DenoiserDisocclusionMaskRenderPass::RecordPass(RecordContext* record_contex
 }
 
 void LightingTemporalDenoiserRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, LightingDenoiserShadersID, LightingDenoiserShaders::TemporalPass);
+	pipeline_id = CreateComputePipeline(lib, LightingDenoiserShaders::TemporalPass);
 }
 
 void LightingTemporalDenoiserRenderPass::RecordPass(RecordContext* record_context) {
@@ -152,7 +152,7 @@ void LightingTemporalDenoiserRenderPass::RecordPass(RecordContext* record_contex
 }
 
 void LightingSpatialDenoiserRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, LightingDenoiserShadersID, LightingDenoiserShaders::SpatialPass);
+	pipeline_id = CreateComputePipeline(lib, LightingDenoiserShaders::SpatialPass);
 }
 
 void LightingSpatialDenoiserRenderPass::RecordPass(RecordContext* record_context) {

@@ -187,7 +187,6 @@ struct DebugDescriptorTable : HLSL::BaseDescriptorTable {
 
 NOTES(Meta::ShaderName{ "EntitySystemUpdate.hlsl"_sl })
 enum struct EntitySystemUpdateShaders : u32 {};
-SHADER_DEFINITION_GENERATED_CODE(EntitySystemUpdateShaders);
 
 NOTES(Meta::HlslFile{ "EntitySystemUpdateData.hlsl"_sl })
 enum struct GpuComponentUpdateFlags : u32 {
@@ -259,7 +258,7 @@ enum struct AtmosphereShaders : u32 {
 	AverageSkyIrradiance  = 1u << 3,
 	AtmosphereComposite   = 1u << 4,
 };
-SHADER_DEFINITION_GENERATED_CODE(AtmosphereShaders);
+ENUM_FLAGS_OPERATORS(AtmosphereShaders);
 
 NOTES(Meta::RenderPass{})
 struct TransmittanceLutRenderPass {
@@ -340,7 +339,7 @@ enum struct UpdateMeshletPageTableShaders : u32 {
 	UpdatePageTable = 1u << 0,
 	ClearPageTable  = 1u << 1,
 };
-SHADER_DEFINITION_GENERATED_CODE(UpdateMeshletPageTableShaders);
+ENUM_FLAGS_OPERATORS(UpdateMeshletPageTableShaders);
 
 NOTES(Meta::HlslFile{ "UpdateMeshletPageTableData.hlsl"_sl })
 enum struct MeshletPageUpdateCommandType : u16 {
@@ -415,7 +414,7 @@ enum struct MeshletRtasShaders : u32 {
 	MeshletBlasWriteAddresses         = 1u << 5,
 	BuildMeshEntityInstances          = 1u << 6,
 };
-SHADER_DEFINITION_GENERATED_CODE(MeshletRtasShaders);
+ENUM_FLAGS_OPERATORS(MeshletRtasShaders);
 
 NOTES(Meta::HlslFile{ "MeshletRtasData.hlsl"_sl })
 struct MeshletRtasBuildIndirectArgumentsInputs {
@@ -652,7 +651,7 @@ enum struct MeshletCullingShaders : u32 {
 	DisocclusionPass          = 1u << 7,
 	RaytracingPass            = 1u << 8,
 };
-SHADER_DEFINITION_GENERATED_CODE(MeshletCullingShaders);
+ENUM_FLAGS_OPERATORS(MeshletCullingShaders);
 
 NOTES(Meta::HlslFile{ "MeshData.hlsl"_sl })
 struct MeshletConstants {
@@ -918,7 +917,6 @@ struct ParallelReductionSettings {
 
 NOTES(Meta::ShaderName{ "BuildHZB.hlsl"_sl })
 enum struct BuildHzbShaders : u32 {};
-SHADER_DEFINITION_GENERATED_CODE(BuildHzbShaders);
 
 NOTES(Meta::RenderPass{})
 struct BuildHzbRenderPass {
@@ -953,7 +951,7 @@ enum struct LightCullingShaders : u32 {
 	LightCulling       = 1u << 1,
 	LightList          = 1u << 2,
 };
-SHADER_DEFINITION_GENERATED_CODE(LightCullingShaders);
+ENUM_FLAGS_OPERATORS(LightCullingShaders);
 
 NOTES(Meta::HlslFile{ "LightData.hlsl"_sl })
 struct LightCullingConstants {
@@ -1048,7 +1046,7 @@ enum struct ReferencePathTracerShaders : u32 {
 	ReferencePathTracer   = 1u << 0,
 	EnergyCompensationLUT = 1u << 1,
 };
-SHADER_DEFINITION_GENERATED_CODE(ReferencePathTracerShaders);
+ENUM_FLAGS_OPERATORS(ReferencePathTracerShaders);
 
 NOTES(Meta::RenderPass{})
 struct ReferencePathTracerRenderPass {
@@ -1100,7 +1098,6 @@ struct EnergyCompensationLutRenderPass {
 
 NOTES(Meta::ShaderName{ "VisibilityBufferLaydown.hlsl"_sl })
 enum struct VisibilityBufferLaydownShaders : u32 {};
-SHADER_DEFINITION_GENERATED_CODE(VisibilityBufferLaydownShaders);
 
 NOTES(Meta::RenderPass{ CommandQueueType::Graphics })
 struct VisibilityBufferLaydownRenderPass {
@@ -1133,7 +1130,6 @@ struct VisibilityBufferLaydownRenderPass {
 
 NOTES(Meta::ShaderName{ "VisibilityBufferResolve.hlsl"_sl })
 enum struct VisibilityBufferResolveShaders : u32 {};
-SHADER_DEFINITION_GENERATED_CODE(VisibilityBufferResolveShaders);
 
 NOTES(Meta::RenderPass{})
 struct VisibilityBufferResolveRenderPass {
@@ -1184,7 +1180,7 @@ enum struct DeferredLightingShaders : u32 {
 	DeferredLighting          = 1u << 0,
 	BuildVisibleLightTileList = 1u << 1,
 };
-SHADER_DEFINITION_GENERATED_CODE(DeferredLightingShaders);
+ENUM_FLAGS_OPERATORS(DeferredLightingShaders);
 
 NOTES(Meta::RenderPass{})
 struct DeferredLightingRenderPass {
@@ -1245,7 +1241,7 @@ enum struct IndirectLightingShaders : u32 {
 	UpdateCdfHashTable      = 1u << 3,
 	IndirectDiffuseTileCDF  = 1u << 4,
 };
-SHADER_DEFINITION_GENERATED_CODE(IndirectLightingShaders);
+ENUM_FLAGS_OPERATORS(IndirectLightingShaders);
 
 NOTES(Meta::RenderPass{})
 struct IndirectDiffuseRenderPass {
@@ -1380,7 +1376,7 @@ enum struct LightingDenoiserShaders : u32 {
 	TemporalPass     = 1u << 1,
 	SpatialPass      = 1u << 2,
 };
-SHADER_DEFINITION_GENERATED_CODE(LightingDenoiserShaders);
+ENUM_FLAGS_OPERATORS(LightingDenoiserShaders);
 
 NOTES(Meta::RenderPass{})
 struct DenoiserDisocclusionMaskRenderPass {
@@ -1477,7 +1473,7 @@ enum struct CloudVolumeShaders : u32 {
 	CompositeCloudVolume = 1u << 3,
 	BuildCloudVolumeMask = 1u << 4,
 };
-SHADER_DEFINITION_GENERATED_CODE(CloudVolumeShaders);
+ENUM_FLAGS_OPERATORS(CloudVolumeShaders);
 
 
 NOTES(Meta::HlslFile{ "CloudData.hlsl"_sl })
@@ -1626,7 +1622,7 @@ enum struct VolumeRaymarchShaders : u32 {
 	CloudRadianceTransferVolume = 1u << 5,
 	FogRadianceTransferVolume   = 1u << 6,
 };
-SHADER_DEFINITION_GENERATED_CODE(VolumeRaymarchShaders);
+ENUM_FLAGS_OPERATORS(VolumeRaymarchShaders);
 
 NOTES(Meta::RenderPass{})
 struct VolumeRaymarchRenderPass {
@@ -1742,7 +1738,6 @@ struct RadianceTransferVolumeRenderPass {
 
 NOTES(Meta::ShaderName{ "AutomaticExposure.hlsl"_sl })
 enum struct AutomaticExposureShaders : u32 {};
-SHADER_DEFINITION_GENERATED_CODE(AutomaticExposureShaders);
 
 NOTES(Meta::HlslFile{ "ToneMappingData.hlsl"_sl })
 struct AutomaticExposureGpuConstants {
@@ -1792,7 +1787,6 @@ struct AutomaticExposureRenderPass {
 
 NOTES(Meta::ShaderName{ "ToneMapping.hlsl"_sl })
 enum struct ToneMappingShaders : u32 {};
-SHADER_DEFINITION_GENERATED_CODE(ToneMappingShaders);
 
 NOTES(Meta::HlslFile{ "ToneMappingData.hlsl"_sl })
 struct ToneMappingGpuConstants {
@@ -1861,7 +1855,6 @@ struct XessRenderPass {
 
 NOTES(Meta::ShaderName{ "DebugGeometry.hlsl"_sl })
 enum struct DebugGeometryShaders : u32 {};
-SHADER_DEFINITION_GENERATED_CODE(DebugGeometryShaders);
 
 NOTES(Meta::HlslFile{ "DebugGeometryData.hlsl"_sl })
 struct DebugGeometrySettings {
@@ -1909,7 +1902,7 @@ enum struct DebugVisualizationShaders : u32 {
 	DebugReadback      = 1u << 1,
 	DebugScreenshot    = 1u << 2,
 };
-SHADER_DEFINITION_GENERATED_CODE(DebugVisualizationShaders);
+ENUM_FLAGS_OPERATORS(DebugVisualizationShaders);
 
 NOTES(Meta::RenderPass{})
 struct DebugVisualizationRenderPass {
@@ -1994,7 +1987,6 @@ struct DebugScreenshotReadbackRenderPass {
 
 NOTES(Meta::ShaderName{ "ImGui.hlsl"_sl })
 enum struct ImGuiShaders : u32 {};
-SHADER_DEFINITION_GENERATED_CODE(ImGuiShaders);
 
 compile_const String imgui_data_filename = "ImGuiData.hlsl"_sl;
 
@@ -2031,10 +2023,7 @@ struct ImGuiRenderPass {
 
 
 NOTES(Meta::ShaderName{ "TerrainEditorLayers.hlsl"_sl })
-enum struct TerrainEditorLayersShaders : u32 {
-	
-};
-SHADER_DEFINITION_GENERATED_CODE(TerrainEditorLayersShaders);
+enum struct TerrainEditorLayersShaders : u32 {};
 
 NOTES(Meta::RenderPass{})
 struct TerrainEditorLayersRenderPass {
@@ -2082,7 +2071,7 @@ enum struct TerrainEditorPreviewShaders : u32 {
 	BuildPreview = 1u << 0,
 	TracePreview = 1u << 1,
 };
-SHADER_DEFINITION_GENERATED_CODE(TerrainEditorPreviewShaders);
+ENUM_FLAGS_OPERATORS(TerrainEditorPreviewShaders);
 
 NOTES(Meta::RenderPass{})
 struct TerrainEditorBuildPreviewRenderPass {

@@ -44,7 +44,7 @@ static void AllocateGpuComponentStreams(RecordContext* record_context, EntitySys
 }
 
 void EntitySystemUpdateRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, EntitySystemUpdateShadersID);
+	pipeline_id = CreateComputePipeline<EntitySystemUpdateShaders>(lib);
 }
 
 void EntitySystemUpdateRenderPass::RecordPass(RecordContext* record_context) {

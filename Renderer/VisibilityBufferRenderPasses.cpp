@@ -15,7 +15,7 @@ void VisibilityBufferLaydownRenderPass::CreatePipelines(PipelineLibrary* lib) {
 	pipeline.depth_stencil.format     = TextureFormat::D32_FLOAT;
 	pipeline.rasterizer.cull_mode     = PipelineRasterizer::CullMode::Back;
 	
-	pipeline_id = CreateGraphicsPipeline(lib, pipeline, VisibilityBufferLaydownShadersID, 0, ShaderTypeMask::MeshShader | ShaderTypeMask::PixelShader);
+	pipeline_id = CreateGraphicsPipeline(lib, pipeline, (VisibilityBufferLaydownShaders)0, ShaderTypeMask::MeshShader | ShaderTypeMask::PixelShader);
 }
 
 void VisibilityBufferLaydownRenderPass::RecordPass(RecordContext* record_context) {
@@ -48,7 +48,7 @@ void VisibilityBufferLaydownRenderPass::RecordPass(RecordContext* record_context
 }
 
 void VisibilityBufferResolveRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, VisibilityBufferResolveShadersID);
+	pipeline_id = CreateComputePipeline<VisibilityBufferResolveShaders>(lib);
 }
 
 void VisibilityBufferResolveRenderPass::RecordPass(RecordContext* record_context) {

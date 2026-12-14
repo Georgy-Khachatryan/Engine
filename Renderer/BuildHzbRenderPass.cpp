@@ -3,7 +3,7 @@
 #include "GraphicsApi/RecordContext.h"
 
 void BuildHzbRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, BuildHzbShadersID);
+	pipeline_id = CreateComputePipeline<BuildHzbShaders>(lib);
 }
 
 void BuildHzbRenderPass::RecordPass(RecordContext* record_context) {

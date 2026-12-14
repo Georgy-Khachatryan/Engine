@@ -62,10 +62,10 @@ void ImGuiRenderPass::CreatePipelines(PipelineLibrary* lib) {
 	pipeline.blend_state.blend_op_a    = PipelineBlendState::BlendOp::Add;
 	
 	pipeline.render_target.format = TextureFormat::R8G8B8A8_UNORM_SRGB;
-	sdr_pipeline_id = CreateGraphicsPipeline(lib, pipeline, ImGuiShadersID);
+	sdr_pipeline_id = CreateGraphicsPipeline<ImGuiShaders>(lib, pipeline);
 	
 	pipeline.render_target.format = TextureFormat::R16G16B16A16_FLOAT;
-	hdr_pipeline_id = CreateGraphicsPipeline(lib, pipeline, ImGuiShadersID);
+	hdr_pipeline_id = CreateGraphicsPipeline<ImGuiShaders>(lib, pipeline);
 }
 
 void ImGuiRenderPass::RecordPass(RecordContext* record_context) {

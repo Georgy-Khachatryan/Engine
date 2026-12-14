@@ -61,7 +61,7 @@ static AutomaticExposureGpuConstants InitializeAutomaticExposureGpuConstants(con
 
 
 void AutomaticExposureRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, AutomaticExposureShadersID);
+	pipeline_id = CreateComputePipeline<AutomaticExposureShaders>(lib);
 }
 
 void AutomaticExposureRenderPass::RecordPass(RecordContext* record_context) {
@@ -90,7 +90,7 @@ void AutomaticExposureRenderPass::RecordPass(RecordContext* record_context) {
 }
 
 void ToneMappingRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, ToneMappingShadersID);
+	pipeline_id = CreateComputePipeline<ToneMappingShaders>(lib);
 }
 
 void ToneMappingRenderPass::RecordPass(RecordContext* record_context) {

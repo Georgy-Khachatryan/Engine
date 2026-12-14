@@ -724,6 +724,12 @@ namespace HLSL {
 		u32 descriptor_heap_offset = 0;
 		u32 descriptor_count = 0;
 	};
+	
+	
+	template<typename T>
+	struct GetShaderID {
+		static ShaderID id;
+	};
 };
 
 
@@ -733,8 +739,3 @@ namespace HLSL {
 	static String debug_name;\
 	static void CreatePipelines(PipelineLibrary* lib);\
 	void RecordPass(RecordContext* record_context)
-
-#define SHADER_DEFINITION_GENERATED_CODE(name)\
-	extern ShaderID name##ID;\
-	ENUM_FLAGS_OPERATORS(name)
-

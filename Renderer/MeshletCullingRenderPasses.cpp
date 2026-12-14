@@ -5,7 +5,7 @@
 #include "MeshletStreamingSystem.h"
 
 void MeshletClearBuffersRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, MeshletCullingShadersID, MeshletCullingShaders::ClearBuffers);
+	pipeline_id = CreateComputePipeline(lib, MeshletCullingShaders::ClearBuffers);
 }
 
 void MeshletClearBuffersRenderPass::RecordPass(RecordContext* record_context) {
@@ -41,7 +41,7 @@ void MeshletClearBuffersRenderPass::RecordPass(RecordContext* record_context) {
 }
 
 void MeshletAllocateStreamingFeedbackRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, MeshletCullingShadersID, MeshletCullingShaders::AllocateStreamingFeedback);
+	pipeline_id = CreateComputePipeline(lib, MeshletCullingShaders::AllocateStreamingFeedback);
 }
 
 void MeshletAllocateStreamingFeedbackRenderPass::RecordPass(RecordContext* record_context) {
@@ -60,9 +60,9 @@ void MeshletAllocateStreamingFeedbackRenderPass::RecordPass(RecordContext* recor
 
 
 void MeshEntityCullingRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_ids[(u32)MeshletCullingPass::Main]         = CreateComputePipeline(lib, MeshletCullingShadersID, MeshletCullingShaders::MeshEntityCulling | MeshletCullingShaders::MainPass);
-	pipeline_ids[(u32)MeshletCullingPass::Disocclusion] = CreateComputePipeline(lib, MeshletCullingShadersID, MeshletCullingShaders::MeshEntityCulling | MeshletCullingShaders::DisocclusionPass);
-	pipeline_ids[(u32)MeshletCullingPass::Raytracing]   = CreateComputePipeline(lib, MeshletCullingShadersID, MeshletCullingShaders::MeshEntityCulling | MeshletCullingShaders::RaytracingPass);
+	pipeline_ids[(u32)MeshletCullingPass::Main]         = CreateComputePipeline(lib, MeshletCullingShaders::MeshEntityCulling | MeshletCullingShaders::MainPass);
+	pipeline_ids[(u32)MeshletCullingPass::Disocclusion] = CreateComputePipeline(lib, MeshletCullingShaders::MeshEntityCulling | MeshletCullingShaders::DisocclusionPass);
+	pipeline_ids[(u32)MeshletCullingPass::Raytracing]   = CreateComputePipeline(lib, MeshletCullingShaders::MeshEntityCulling | MeshletCullingShaders::RaytracingPass);
 }
 
 void MeshEntityCullingRenderPass::RecordPass(RecordContext* record_context) {
@@ -90,9 +90,9 @@ void MeshEntityCullingRenderPass::RecordPass(RecordContext* record_context) {
 }
 
 void MeshletGroupCullingRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_ids[(u32)MeshletCullingPass::Main]         = CreateComputePipeline(lib, MeshletCullingShadersID, MeshletCullingShaders::MeshletGroupCulling | MeshletCullingShaders::MainPass);
-	pipeline_ids[(u32)MeshletCullingPass::Disocclusion] = CreateComputePipeline(lib, MeshletCullingShadersID, MeshletCullingShaders::MeshletGroupCulling | MeshletCullingShaders::DisocclusionPass);
-	pipeline_ids[(u32)MeshletCullingPass::Raytracing]   = CreateComputePipeline(lib, MeshletCullingShadersID, MeshletCullingShaders::MeshletGroupCulling | MeshletCullingShaders::RaytracingPass);
+	pipeline_ids[(u32)MeshletCullingPass::Main]         = CreateComputePipeline(lib, MeshletCullingShaders::MeshletGroupCulling | MeshletCullingShaders::MainPass);
+	pipeline_ids[(u32)MeshletCullingPass::Disocclusion] = CreateComputePipeline(lib, MeshletCullingShaders::MeshletGroupCulling | MeshletCullingShaders::DisocclusionPass);
+	pipeline_ids[(u32)MeshletCullingPass::Raytracing]   = CreateComputePipeline(lib, MeshletCullingShaders::MeshletGroupCulling | MeshletCullingShaders::RaytracingPass);
 }
 
 void MeshletGroupCullingRenderPass::RecordPass(RecordContext* record_context) {
@@ -128,9 +128,9 @@ void MeshletGroupCullingRenderPass::RecordPass(RecordContext* record_context) {
 }
 
 void MeshletCullingRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_ids[(u32)MeshletCullingPass::Main]         = CreateComputePipeline(lib, MeshletCullingShadersID, MeshletCullingShaders::MeshletCulling | MeshletCullingShaders::MainPass);
-	pipeline_ids[(u32)MeshletCullingPass::Disocclusion] = CreateComputePipeline(lib, MeshletCullingShadersID, MeshletCullingShaders::MeshletCulling | MeshletCullingShaders::DisocclusionPass);
-	pipeline_ids[(u32)MeshletCullingPass::Raytracing]   = CreateComputePipeline(lib, MeshletCullingShadersID, MeshletCullingShaders::MeshletCulling | MeshletCullingShaders::RaytracingPass);
+	pipeline_ids[(u32)MeshletCullingPass::Main]         = CreateComputePipeline(lib, MeshletCullingShaders::MeshletCulling | MeshletCullingShaders::MainPass);
+	pipeline_ids[(u32)MeshletCullingPass::Disocclusion] = CreateComputePipeline(lib, MeshletCullingShaders::MeshletCulling | MeshletCullingShaders::DisocclusionPass);
+	pipeline_ids[(u32)MeshletCullingPass::Raytracing]   = CreateComputePipeline(lib, MeshletCullingShaders::MeshletCulling | MeshletCullingShaders::RaytracingPass);
 }
 
 void MeshletCullingRenderPass::RecordPass(RecordContext* record_context) {
@@ -169,7 +169,7 @@ void MeshletCullingRenderPass::RecordPass(RecordContext* record_context) {
 }
 
 void CopyMeshletCullingStatisticsRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, MeshletCullingShadersID, MeshletCullingShaders::ReadbackStatistics);
+	pipeline_id = CreateComputePipeline(lib, MeshletCullingShaders::ReadbackStatistics);
 }
 
 void CopyMeshletCullingStatisticsRenderPass::RecordPass(RecordContext* record_context) {
@@ -209,7 +209,7 @@ void CopyStreamingFeedbackRenderPass::RecordPass(RecordContext* record_context) 
 }
 
 void UpdateMeshAssetAllocationsRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, UpdateMeshletPageTableShadersID, UpdateMeshletPageTableShaders::ClearPageTable);
+	pipeline_id = CreateComputePipeline(lib, UpdateMeshletPageTableShaders::ClearPageTable);
 }
 
 void UpdateMeshAssetAllocationsRenderPass::RecordPass(RecordContext* record_context) {
@@ -261,7 +261,7 @@ void UpdateMeshAssetAllocationsRenderPass::RecordPass(RecordContext* record_cont
 }
 
 void UpdateMeshletPageTableRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, UpdateMeshletPageTableShadersID, UpdateMeshletPageTableShaders::UpdatePageTable);
+	pipeline_id = CreateComputePipeline(lib, UpdateMeshletPageTableShaders::UpdatePageTable);
 }
 
 void UpdateMeshletPageTableRenderPass::RecordPass(RecordContext* record_context) {

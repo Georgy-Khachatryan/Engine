@@ -3,7 +3,7 @@
 #include "GraphicsApi/RecordContext.h"
 
 void LightEntityCullingRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, LightCullingShadersID, LightCullingShaders::LightEntityCulling);
+	pipeline_id = CreateComputePipeline(lib, LightCullingShaders::LightEntityCulling);
 }
 
 void LightEntityCullingRenderPass::RecordPass(RecordContext* record_context) {
@@ -21,7 +21,7 @@ void LightEntityCullingRenderPass::RecordPass(RecordContext* record_context) {
 }
 
 void LightCullingRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, LightCullingShadersID, LightCullingShaders::LightCulling);
+	pipeline_id = CreateComputePipeline(lib, LightCullingShaders::LightCulling);
 }
 
 void LightCullingRenderPass::RecordPass(RecordContext* record_context) {
@@ -39,7 +39,7 @@ void LightCullingRenderPass::RecordPass(RecordContext* record_context) {
 }
 
 void LightListRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, LightCullingShadersID, LightCullingShaders::LightList);
+	pipeline_id = CreateComputePipeline(lib, LightCullingShaders::LightList);
 }
 
 void LightListRenderPass::RecordPass(RecordContext* record_context) {

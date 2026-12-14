@@ -5,7 +5,7 @@
 
 
 void TerrainEditorBuildPreviewRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, TerrainEditorPreviewShadersID, TerrainEditorPreviewShaders::BuildPreview);
+	pipeline_id = CreateComputePipeline(lib, TerrainEditorPreviewShaders::BuildPreview);
 }
 
 void TerrainEditorBuildPreviewRenderPass::RecordPass(RecordContext* record_context) {
@@ -40,7 +40,7 @@ void TerrainEditorBuildPreviewRenderPass::RecordPass(RecordContext* record_conte
 }
 
 void TerrainEditorTracePreviewRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, TerrainEditorPreviewShadersID, TerrainEditorPreviewShaders::TracePreview);
+	pipeline_id = CreateComputePipeline(lib, TerrainEditorPreviewShaders::TracePreview);
 }
 
 void TerrainEditorTracePreviewRenderPass::RecordPass(RecordContext* record_context) {
@@ -497,7 +497,7 @@ void TerrainEditorLayersRenderPass::InvalidateBuildStates(WorldEntitySystem* wor
 }
 
 void TerrainEditorLayersRenderPass::CreatePipelines(PipelineLibrary* lib) {
-	pipeline_id = CreateComputePipeline(lib, TerrainEditorLayersShadersID);
+	pipeline_id = CreateComputePipeline<TerrainEditorLayersShaders>(lib);
 }
 
 void TerrainEditorLayersRenderPass::RecordPass(RecordContext* record_context) {

@@ -8,60 +8,51 @@
 struct ShaderDefinitionData {
 	String filename;
 	String shader_name;
-	u32 define_count = 0;
+	ArrayView<String> defines;
 };
 
-static void GenerateCodeForShaderDefinition(StackAllocator* alloc, Array<ShaderDefinitionData>& shader_definitions, StringBuilder& builder, TypeInfoEnum* type_info_enum) {
+static void GenerateCodeForShaderDefinition(StackAllocator* alloc, Array<ShaderDefinitionData>& shader_definitions, TypeInfoEnum* type_info_enum) {
 	auto name = type_info_enum->name;
 	
-	u32 define_count = 0;
-	if (type_info_enum->fields.count != 0) {
-		builder.Append("static String shader_defines_%[] = {\n"_sl, name);
-		builder.Indent();
+	Array<String> defines;
+	for (auto& field : type_info_enum->fields) {
+		if (CountSetBits(field.value) != 1) continue;
 		
-		for (auto& field : type_info_enum->fields) {
-			if (CountSetBits(field.value) != 1) continue;
-			
-			if (FirstBitLow(field.value) != define_count) {
-				ReportError(alloc, field.source_location, "Out of order shader definition '%' in shader '%'. Position in enum: '%', Value: '1u << %'."_sl, field.name, name, define_count, FirstBitLow(field.value));
-			}
-			
-			u64 underscore_count = 0;
-			for (u64 i = 0; i < field.name.count - 1; i += 1) {
-				char c0 = field.name[i + 0];
-				char c1 = field.name[i + 1];
-				
-				if (CharIsLowerCase(c0) && CharIsUpperCase(c1)) {
-					underscore_count += 1;
-				}
-			}
-			
-			auto string = StringAllocate(alloc, field.name.count + underscore_count);
-			
-			u64 offset = 0;
-			for (u64 i = 0; i < field.name.count; i += 1) {
-				char c0 = field.name[i + 0];
-				string[offset++] = CharToUpperCase(c0);
-				
-				if (i + 1 < field.name.count && CharIsLowerCase(c0) && CharIsUpperCase(field.name[i + 1])) {
-					string[offset++] = '_';
-				}
-			}
-			
-			builder.Append("\"%\"_sl,\n"_sl, string);
-			define_count += 1;
+		if (FirstBitLow(field.value) != defines.count) {
+			ReportError(alloc, field.source_location, "Out of order shader definition '%' in shader '%'. Position in enum: '%', Value: '1u << %'."_sl, field.name, name, defines.count, FirstBitLow(field.value));
 		}
 		
-		builder.Unindent();
-		builder.Append("};\n\n"_sl);
+		u64 underscore_count = 0;
+		for (u64 i = 0; i < field.name.count - 1; i += 1) {
+			char c0 = field.name[i + 0];
+			char c1 = field.name[i + 1];
+			
+			if (CharIsLowerCase(c0) && CharIsUpperCase(c1)) {
+				underscore_count += 1;
+			}
+		}
+		
+		auto string = StringAllocate(alloc, field.name.count + underscore_count);
+		
+		u64 offset = 0;
+		for (u64 i = 0; i < field.name.count; i += 1) {
+			char c0 = field.name[i + 0];
+			string[offset++] = CharToUpperCase(c0);
+			
+			if (i + 1 < field.name.count && CharIsLowerCase(c0) && CharIsUpperCase(field.name[i + 1])) {
+				string[offset++] = '_';
+			}
+		}
+		
+		ArrayAppend(defines, alloc, string);
 	}
 	
 	auto* note = FindNote<Meta::ShaderName>(type_info_enum);
 	
 	ShaderDefinitionData shader_definition;
-	shader_definition.filename     = note->filename;
-	shader_definition.shader_name  = name;
-	shader_definition.define_count = define_count;
+	shader_definition.filename    = note->filename;
+	shader_definition.shader_name = name;
+	shader_definition.defines     = defines;
 	ArrayAppend(shader_definitions, alloc, shader_definition);
 }
 
@@ -74,11 +65,25 @@ void WriteCodeForShaderDefinitions(StackAllocator* alloc, ArrayView<TypeInfoEnum
 	
 	Array<ShaderDefinitionData> shader_definitions;
 	for (auto* type_info : shader_definition_type_infos) {
-		GenerateCodeForShaderDefinition(alloc, shader_definitions, builder, type_info);
+		GenerateCodeForShaderDefinition(alloc, shader_definitions, type_info);
+	}
+	
+	for (auto& definition : shader_definitions) {
+		if (definition.defines.count == 0) continue;
+		
+		builder.Append("static String shader_defines_%[] = {\n"_sl, definition.shader_name);
+		builder.Indent();
+		
+		for (auto& string : definition.defines) {
+			builder.Append("\"%\"_sl,\n"_sl, string);
+		}
+		
+		builder.Unindent();
+		builder.Append("};\n\n"_sl);
 	}
 	
 	for (u64 i = 0; i < shader_definitions.count; i += 1) {
-		builder.Append("ShaderID %ID = { % };\n"_sl, shader_definitions[i].shader_name, (u32)i);
+		builder.Append("ShaderID HLSL::GetShaderID<%>::id = { % };\n"_sl, shader_definitions[i].shader_name, (u32)i);
 	}
 	builder.Append("\n"_sl);
 	
@@ -87,8 +92,8 @@ void WriteCodeForShaderDefinitions(StackAllocator* alloc, ArrayView<TypeInfoEnum
 	builder.Indent();
 	
 	for (auto& definition : shader_definitions) {
-		if (definition.define_count != 0) {
-			builder.Append("{ \"%\"_sl, ArrayView<String>{ shader_defines_%, % } },\n"_sl, definition.filename, definition.shader_name, definition.define_count);
+		if (definition.defines.count != 0) {
+			builder.Append("{ \"%\"_sl, ArrayView<String>{ shader_defines_%, % } },\n"_sl, definition.filename, definition.shader_name, definition.defines.count);
 		} else {
 			builder.Append("{ \"%\"_sl, ArrayView<String>{} },\n"_sl, definition.filename);
 		}
