@@ -78,6 +78,7 @@ RendererContext* CreateRendererContext(StackAllocator* alloc) {
 	
 	context->blue_noise_1d = LoadRawTexture(graphics_context, context->async_transfer_queue, alloc, TextureSize(TextureFormat::R8_UNORM,   128u, 128u, 32u), "./Assets/Source/Textures/BlueNoise/real_uniform_gauss1_0_exp0101_separate05.bin"_sl);
 	context->blue_noise_2d = LoadRawTexture(graphics_context, context->async_transfer_queue, alloc, TextureSize(TextureFormat::R8G8_UNORM, 128u, 128u, 32u), "./Assets/Source/Textures/BlueNoise/vec2_uniform_gauss1_0_exp0101_separate05.bin"_sl);
+	context->startup_upload_wait_index = LastQueuedGpuAsyncTransferIndex(context->async_transfer_queue);
 	
 	return context;
 }
@@ -175,9 +176,12 @@ RecordContext* BeginRecordContext(StackAllocator* alloc, RendererContext* contex
 	resource_table->Set(ID::MeshletStreamingFeedback, context->meshlet_streaming_feedback_buffer, (u32)context->meshlet_streaming_feedback_buffer_size);
 	resource_table->Set(ID::MeshStreamingFeedback,    context->mesh_streaming_feedback_buffer,    (u32)context->mesh_streaming_feedback_buffer_size);
 	resource_table->Set(ID::TextureStreamingFeedback, context->texture_streaming_feedback_buffer, (u32)context->texture_streaming_feedback_buffer_size);
-	resource_table->Set(ID::DebugMeshBuffer,          context->debug_geometry_buffer.resource,    (u32)context->debug_geometry_buffer.resource_size);
-	resource_table->Set(ID::BlueNoise1D,              context->blue_noise_1d,                     TextureSize(TextureFormat::R8_UNORM,   128u, 128u, 32u));
-	resource_table->Set(ID::BlueNoise2D,              context->blue_noise_2d,                     TextureSize(TextureFormat::R8G8_UNORM, 128u, 128u, 32u));
+	
+	bool is_upload_ready = CompletedGpuAsyncTransferIndex(context->async_transfer_queue) >= context->startup_upload_wait_index;
+	resource_table->Set(ID::DebugMeshBuffer, is_upload_ready ? context->debug_geometry_buffer.resource : NativeBufferResource{},  (u32)context->debug_geometry_buffer.resource_size);
+	resource_table->Set(ID::BlueNoise1D,     is_upload_ready ? context->blue_noise_1d                  : NativeTextureResource{}, TextureSize(TextureFormat::R8_UNORM,   128u, 128u, 32u));
+	resource_table->Set(ID::BlueNoise2D,     is_upload_ready ? context->blue_noise_2d                  : NativeTextureResource{}, TextureSize(TextureFormat::R8G8_UNORM, 128u, 128u, 32u));
+	
 	
 	u64 buffer_index = (record_context->frame_index % number_of_frames_in_flight);
 	resource_table->Set(ID::TransientUploadBuffer,   context->upload_buffers[buffer_index],   upload_buffer_size,   context->upload_buffer_cpu_addresses[buffer_index]);

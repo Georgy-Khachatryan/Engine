@@ -83,6 +83,7 @@ struct RendererContext {
 	
 	NativeTextureResource blue_noise_1d;
 	NativeTextureResource blue_noise_2d;
+	u64 startup_upload_wait_index = 0;
 };
 
 RendererContext* CreateRendererContext(StackAllocator* alloc);

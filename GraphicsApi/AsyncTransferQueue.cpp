@@ -12,7 +12,7 @@ struct RingBuffer {
 };
 
 template<typename T, typename AllocatorT>
-void RingBufferReserve(RingBuffer<T>& buffer, AllocatorT* alloc, u64 new_capacity) {
+static void RingBufferReserve(RingBuffer<T>& buffer, AllocatorT* alloc, u64 new_capacity) {
 	DebugAssert((new_capacity & (new_capacity - 1)) == 0, "Trying to reserve non power of two ring buffer. %..", new_capacity);
 	if (buffer.capacity >= new_capacity) return;
 	buffer.data = (T*)alloc->Reallocate(buffer.data, buffer.capacity * sizeof(T), new_capacity * sizeof(T), alignof(T));
@@ -20,7 +20,7 @@ void RingBufferReserve(RingBuffer<T>& buffer, AllocatorT* alloc, u64 new_capacit
 }
 
 template<typename T>
-u64 RingBufferAppend(RingBuffer<T>& buffer, const T& element) {
+static u64 RingBufferAppend(RingBuffer<T>& buffer, const T& element) {
 	DebugAssert((buffer.write_offset - buffer.read_offset) < buffer.capacity, "RingBufferAppend overflowed allocated buffer: %..", buffer.capacity);
 	
 	u64 write_offset = buffer.write_offset++;
@@ -388,3 +388,6 @@ u64 CompletedGpuAsyncTransferIndex(AsyncTransferQueue* async_transfer_queue) {
 	return GetCompletedAsyncCopyCommandValue(async_transfer_queue->graphics_context);
 }
 
+u64 LastQueuedGpuAsyncTransferIndex(AsyncTransferQueue* async_transfer_queue) {
+	return async_transfer_queue->user_command_ring.write_offset * sub_command_max_count - 1;
+}

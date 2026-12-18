@@ -246,6 +246,9 @@ void DebugGeometryRenderPass::CreatePipelines(PipelineLibrary* lib) {
 }
 
 void DebugGeometryRenderPass::RecordPass(RecordContext* record_context) {
+	auto& debug_mesh_buffer = GetVirtualResource(record_context, VirtualResourceID::DebugMeshBuffer);
+	if (debug_mesh_buffer.buffer.resource.handle == nullptr) return;
+	
 	CmdClearDepthStencil(record_context, VirtualResourceID::DebugGeometryDepthStencil);
 	CmdSetRenderTargets(record_context, VirtualResourceID::SceneRadiance, VirtualResourceID::DebugGeometryDepthStencil);
 	

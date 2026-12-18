@@ -66,6 +66,7 @@ u64 AsyncCopyFileToBuffer(AsyncTransferQueue* async_transfer_queue, NativeBuffer
 u64 AsyncCopyFileToTexture(AsyncTransferQueue* async_transfer_queue, NativeTextureResource dst_texture, u32 dst_subresource_index, TextureSize dst_texture_size, FileHandle src_file, u64 src_file_offset, u64 copy_size, u32 row_pitch = 0);
 
 u64 CompletedGpuAsyncTransferIndex(AsyncTransferQueue* async_transfer_queue);
+u64 LastQueuedGpuAsyncTransferIndex(AsyncTransferQueue* async_transfer_queue);
 
 AsyncTransferQueue* CreateAsyncTransferQueue(StackAllocator* alloc, GraphicsContext* graphics_context);
 void ReleaseAsyncTransferQueue(AsyncTransferQueue* queue);
