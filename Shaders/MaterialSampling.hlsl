@@ -35,7 +35,7 @@ MaterialProperties SampleMaterial(u32 material_index, TexcoordStream texcoord_st
 	
 	if (material_index != u32_max) {
 		GpuMaterialTextureData material = material_texture_data[material_index];
-		result.albedo = SampleMaterialTexture(material.albedo, texcoord_stream, DecodeR10G10B10<float16>(material.albedo));
+		result.albedo = SampleMaterialTexture(material.albedo, texcoord_stream, DecodeR10G10B10_UNORM<float16>(material.albedo));
 		result.normal = DecodeHemiOctahedralMap01(SampleMaterialTexture(material.normal, texcoord_stream, float16x2(0.5, 0.5)));
 		result.roughness = SampleMaterialTexture(material.roughness, texcoord_stream, asfloat16((u16)material.roughness));
 		result.metalness = SampleMaterialTexture(material.metalness, texcoord_stream, asfloat16((u16)material.metalness));

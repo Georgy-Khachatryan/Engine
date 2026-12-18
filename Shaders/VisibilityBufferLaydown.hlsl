@@ -34,10 +34,9 @@ void MainMS(
 	GpuMeshAssetData mesh_asset = mesh_asset_data[mesh_entity.mesh_asset_index];
 	
 	MeshletHeader meshlet = mesh_asset_buffer.Load<MeshletHeader>(meshlet_header_offset);
+	MeshletBufferOffsets offsets = ComputeMeshletBufferOffsets(meshlet, meshlet_header_offset);
 	
 	SetMeshOutputCounts(meshlet.vertex_count, meshlet.triangle_count);
-	
-	MeshletBufferOffsets offsets = ComputeMeshletBufferOffsets(meshlet, meshlet_header_offset);
 	
 	if (thread_index < meshlet.vertex_count) {
 		MeshletVertex vertex = LoadMeshletVertexBuffer(mesh_asset_buffer, offsets.vertex_buffer_offset, thread_index);

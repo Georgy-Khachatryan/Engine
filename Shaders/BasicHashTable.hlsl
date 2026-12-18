@@ -46,7 +46,7 @@ HashTableFindResult HashTableFind(RWStructuredBuffer<u64> keys, HashTableKey key
 	
 	[allow_uav_condition]
 	for (u32 i = 0; i < hash_table_retry_count; i += 1) {
-		u64 original_value = keys[result.hash_index];
+		u64 original_value = keys[result.hash_index + hash_table_offset];
 		
 		if (original_value == key.key) {
 			result.is_found = true;

@@ -134,8 +134,8 @@ struct LightSample {
 };
 
 LightSample SampleLightUniform(float3 shading_position, inout uint hash) {
-	LightGridCellCoordinates cell_coordinates = ComputeLightGridCellCoordinates(shading_position);
-	u32 light_count = min(light_culling_grid[cell_coordinates.cell_offset], LightCullingConstants::max_lights_per_cell);
+	u32 cell_offset = ComputeLightGridCellOffset(shading_position);
+	u32 light_count = min(light_culling_grid[cell_offset], LightCullingConstants::max_lights_per_cell);
 	
 	LightSample sample;
 	sample.light_entity_index = u32_max;
@@ -143,15 +143,15 @@ LightSample SampleLightUniform(float3 shading_position, inout uint hash) {
 	
 	if (light_count != 0) {
 		u32 light_index_in_cell = ComputeRandomU32(hash, light_count);
-		sample.light_entity_index = light_culling_grid[cell_coordinates.cell_offset + light_index_in_cell + 1u];
+		sample.light_entity_index = light_culling_grid[cell_offset + light_index_in_cell + 1u];
 	}
 	
 	return sample;
 }
 
 LightSample SampleLightWRS(float3 shading_position, float3 world_space_normal, float random, float minimum_light_weight = 0.0) {
-	LightGridCellCoordinates cell_coordinates = ComputeLightGridCellCoordinates(shading_position);
-	u32 light_count = min(light_culling_grid[cell_coordinates.cell_offset], LightCullingConstants::max_lights_per_cell);
+	u32 cell_offset = ComputeLightGridCellOffset(shading_position);
+	u32 light_count = min(light_culling_grid[cell_offset], LightCullingConstants::max_lights_per_cell);
 	
 	LightSample sample;
 	sample.light_entity_index = u32_max;
@@ -160,7 +160,7 @@ LightSample SampleLightWRS(float3 shading_position, float3 world_space_normal, f
 	if (light_count != 0) {
 		float weight_sum = 0.0;
 		for (uint light_index_in_cell = 0; light_index_in_cell < light_count; light_index_in_cell += 1) {
-			u32 light_entity_index = light_culling_grid[cell_coordinates.cell_offset + light_index_in_cell + 1u];
+			u32 light_entity_index = light_culling_grid[cell_offset + light_index_in_cell + 1u];
 			
 			// TODO: Account for BRDF during sampling.
 			LightShadingInfo shading_info = ComputeLightShadingInfo(shading_position, light_entity_index);
@@ -198,8 +198,8 @@ LightSample SampleLightWRS(
 	u32 src_tile_index,
 	RWStructuredBuffer<u32> visible_light_tile_list
 ) {
-	LightGridCellCoordinates cell_coordinates = ComputeLightGridCellCoordinates(shading_position);
-	u32 light_count = min(light_culling_grid[cell_coordinates.cell_offset], LightCullingConstants::max_lights_per_cell);
+	u32 cell_offset = ComputeLightGridCellOffset(shading_position);
+	u32 light_count = min(light_culling_grid[cell_offset], LightCullingConstants::max_lights_per_cell);
 	
 	LightSample sample;
 	sample.light_entity_index = u32_max;
@@ -212,7 +212,7 @@ LightSample SampleLightWRS(
 		
 		float weight_sum = 0.0;
 		for (uint light_index_in_cell = 0; light_index_in_cell < light_count; light_index_in_cell += 1) {
-			u32 light_entity_index = light_culling_grid[cell_coordinates.cell_offset + light_index_in_cell + 1u];
+			u32 light_entity_index = light_culling_grid[cell_offset + light_index_in_cell + 1u];
 			
 			// TODO: Account for BRDF during sampling.
 			LightShadingInfo shading_info = ComputeLightShadingInfo(shading_position, light_entity_index);

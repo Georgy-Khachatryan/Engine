@@ -142,8 +142,8 @@ void MainCS(uint2 group_id : SV_GroupID, uint thread_index : SV_GroupIndex) {
 	uint thread_index_in_tile = (thread_index % LightingConstants::visible_light_tile_area);
 	visible_light_tile_list[dst_tile_index * LightingConstants::visible_light_tile_area + thread_index_in_tile] = is_shadow_trace_visible ? light_sample.light_entity_index : u32_max;
 	
-	denoiser_radiance_source_s[thread_id] = EncodeR9G9B9E5(light_accumulator.specular_radiance * scene.exposure_estimate);
-	denoiser_radiance_source_d[thread_id] = EncodeR9G9B9E5(light_accumulator.diffuse_radiance  * scene.exposure_estimate);
+	denoiser_radiance_source_s[thread_id] = EncodeR9G9B9E5_FLOAT(light_accumulator.specular_radiance * scene.exposure_estimate);
+	denoiser_radiance_source_d[thread_id] = EncodeR9G9B9E5_FLOAT(light_accumulator.diffuse_radiance  * scene.exposure_estimate);
 }
 #endif // defined(DEFERRED_LIGHTING)
 

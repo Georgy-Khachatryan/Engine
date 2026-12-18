@@ -297,13 +297,13 @@ void MainCS(uint2 group_id : SV_GroupID, uint thread_index : SV_GroupIndex) {
 #if defined(INDIRECT_DIFFUSE)
 	light_accumulator.radiance *= brdf_sample.inv_pdf;
 	
-	indirect_diffuse[thread_id] = EncodeR9G9B9E5(light_accumulator.radiance * scene.exposure_estimate);
+	indirect_diffuse[thread_id] = EncodeR9G9B9E5_FLOAT(light_accumulator.radiance * scene.exposure_estimate);
 #endif // defined(INDIRECT_DIFFUSE)
 	
 #if defined(INDIRECT_SPECULAR)
 	light_accumulator.radiance *= brdf_sample.throughput;
 	
-	indirect_specular[thread_id] = EncodeR9G9B9E5(light_accumulator.radiance * scene.exposure_estimate);
+	indirect_specular[thread_id] = EncodeR9G9B9E5_FLOAT(light_accumulator.radiance * scene.exposure_estimate);
 #endif // defined(INDIRECT_SPECULAR)
 	
 	

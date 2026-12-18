@@ -221,7 +221,7 @@ s16x4 EncodeR16G16B16A16_SNORM(float4 x) { return (s16x4)(x * s16_max); }
 s16x2 EncodeR16G16_SNORM(float2 x) { return (s16x2)(x * s16_max); }
 
 template<typename T = float>
-vector<T, 3> DecodeR10G10B10(uint encoded) { return vector<T, 3>(uint3(encoded >> 0, encoded >> 10, encoded >> 20) & 0x3FF) / (T)1023.0; }
+vector<T, 3> DecodeR10G10B10_UNORM(uint encoded) { return vector<T, 3>(uint3(encoded >> 0, encoded >> 10, encoded >> 20) & 0x3FF) / (T)1023.0; }
 
 //
 // Based on DirectX-Graphics-Samples, see license in THIRD_PARTY_LICENSES.md
@@ -231,7 +231,7 @@ vector<T, 3> DecodeR10G10B10(uint encoded) { return vector<T, 3>(uint3(encoded >
 // from [0/512, 511/512] which multiplies by 2^Exp and Exp ranges from [-15, 16].
 // Floating point specials are not encoded.
 //
-uint EncodeR9G9B9E5(float3 color) {
+uint EncodeR9G9B9E5_FLOAT(float3 color) {
 	// To determine the shared exponent, we must clamp the channels to an expressible range.
 	compile_const float max_val = asfloat(0x477F8000); // 1.FF x 2^+15
 	compile_const float min_val = asfloat(0x37800000); // 1.00 x 2^-16
@@ -256,7 +256,7 @@ uint EncodeR9G9B9E5(float3 color) {
 	return exponent | (rgb.b << 18) | (rgb.g << 9) | (rgb.r & 0x1FF);
 }
 
-float3 DecodeR9G9B9E5(uint p) {
+float3 DecodeR9G9B9E5_FLOAT(uint p) {
 	float3 rgb = uint3(p, p >> 9, p >> 18) & 0x1FF;
 	return ldexp(rgb, (s32)(p >> 27) - 24);
 }

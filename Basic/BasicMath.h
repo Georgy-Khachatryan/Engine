@@ -229,8 +229,8 @@ namespace Math {
 	float16 EncodeR16_FLOAT(float value);
 	float DecodeR16_FLOAT(float16 value);
 	
-	u32 EncodeR10G10B10(const float3& value);
-	float3 DecodeR10G10B10(u32 encoded);
+	u32 EncodeR10G10B10_UNORM(const float3& value);
+	float3 DecodeR10G10B10_UNORM(u32 encoded);
 	
 	float3 DecodeSRGB(const float3& x);
 	float3 EncodeSRGB(const float3& x);

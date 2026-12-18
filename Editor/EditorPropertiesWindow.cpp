@@ -153,22 +153,22 @@ static void WorldComponentEntityView(StackAllocator* alloc, WorldEntitySystem& w
 			auto& meshlet_culling_statistics = renderer_world.meshlet_culling_statistics;
 			
 			if (ImGui::BeginTableItem("Raster Passes Meshlet Count")) {
-				ImGui::Text("%llu", meshlet_culling_statistics.meshlet_count);
+				ImGui::Text("%u", meshlet_culling_statistics.meshlet_count);
 				ImGui::EndTableItem();
 			}
 			
 			if (ImGui::BeginTableItem("Main Pass Meshlet Count")) {
-				ImGui::Text("%llu", meshlet_culling_statistics.meshlet_count_main_pass);
+				ImGui::Text("%u", meshlet_culling_statistics.meshlet_count_main_pass);
 				ImGui::EndTableItem();
 			}
 			
 			if (ImGui::BeginTableItem("Disocclusion Pass Meshlet Count")) {
-				ImGui::Text("%llu", meshlet_culling_statistics.meshlet_count_disocclusion_pass);
+				ImGui::Text("%u", meshlet_culling_statistics.meshlet_count_disocclusion_pass);
 				ImGui::EndTableItem();
 			}
 			
 			if (ImGui::BeginTableItem("Raytracing Pass Meshlet Count")) {
-				ImGui::Text("%llu", meshlet_culling_statistics.meshlet_count_raytracing_pass);
+				ImGui::Text("%u", meshlet_culling_statistics.meshlet_count_raytracing_pass);
 				ImGui::EndTableItem();
 			}
 		}
@@ -632,17 +632,17 @@ static bool AssetComponentEntityView(StackAllocator* alloc, AssetEntitySystem& a
 		}
 		
 		if (ImGui::BeginTableItem("Page Count")) {
-			ImGui::Text("%llu", entity.mesh_runtime_data_layout->page_count);
+			ImGui::Text("%u", entity.mesh_runtime_data_layout->page_count);
 			ImGui::EndTableItem();
 		}
 		
 		if (ImGui::BeginTableItem("Meshlet Group Count")) {
-			ImGui::Text("%llu", entity.mesh_runtime_data_layout->meshlet_group_count);
+			ImGui::Text("%u (%.1f KB)", entity.mesh_runtime_data_layout->meshlet_group_count, (float)(entity.mesh_runtime_data_layout->meshlet_group_count * sizeof(MeshletGroup)) / 1024.f);
 			ImGui::EndTableItem();
 		}
 		
 		if (ImGui::BeginTableItem("Meshlet Count")) {
-			ImGui::Text("%llu", entity.mesh_runtime_data_layout->meshlet_count);
+			ImGui::Text("%u", entity.mesh_runtime_data_layout->meshlet_count);
 			ImGui::EndTableItem();
 		}
 	}
@@ -743,9 +743,9 @@ static bool AssetComponentEntityView(StackAllocator* alloc, AssetEntitySystem& a
 	if (entity.material_texture_data) {
 		auto* texture_data = entity.material_texture_data;
 		
-		float3 albedo = Math::EncodeSRGB(Math::DecodeR10G10B10(texture_data->default_albedo)); // Edit in SRGB, store in linear.
+		float3 albedo = Math::EncodeSRGB(Math::DecodeR10G10B10_UNORM(texture_data->default_albedo)); // Edit in SRGB, store in linear.
 		if (ImGui::TableEntityComboBoxWithColor(alloc, "Albedo", &asset_system, &albedo.x, 3, &texture_data->albedo.guid, ECS::GetEntityTypeID<TextureAssetType>::id)) {
-			texture_data->default_albedo = Math::EncodeR10G10B10(Math::DecodeSRGB(albedo));
+			texture_data->default_albedo = Math::EncodeR10G10B10_UNORM(Math::DecodeSRGB(albedo));
 		}
 		
 		ImGui::TableEntityComboBox(alloc, "Normal", &asset_system, &texture_data->normal.guid, ECS::GetEntityTypeID<TextureAssetType>::id);

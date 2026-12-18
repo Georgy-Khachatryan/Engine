@@ -170,7 +170,7 @@ static IconRenderingAssets GatherIconRenderingAssets(AssetEntitySystem& asset_sy
 }
 
 static void DrawDefaultEntityTypeIcon(EntityTypeID entity_type_id) {
-	float4 color = float4(Math::DecodeR10G10B10((u32)ComputeHash64(entity_type_id.index)), 1.f);
+	float4 color = float4(Math::DecodeR10G10B10_UNORM((u32)ComputeHash64(entity_type_id.index)), 1.f);
 	ImGui::ColorButton("AssetIcon", color, ImGuiColorEditFlags_None, ImVec2(icon_size_pixels, icon_size_pixels));
 }
 

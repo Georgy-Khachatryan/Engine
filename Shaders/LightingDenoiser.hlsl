@@ -205,8 +205,8 @@ void MainCS(uint2 group_id : SV_GroupID, uint thread_index : SV_GroupIndex) {
 	float3 result_radiance_d = lerp(history_radiance_d, current_radiance_d, accumulation_ratio);
 	float4 result_moments    = lerp(history_moments,    current_moments,    accumulation_ratio);
 	
-	denoiser_radiance_history_s_1[thread_id] = EncodeR9G9B9E5(mul(ycbcr_to_rec709, result_radiance_s));
-	denoiser_radiance_history_d_1[thread_id] = EncodeR9G9B9E5(mul(ycbcr_to_rec709, result_radiance_d));
+	denoiser_radiance_history_s_1[thread_id] = EncodeR9G9B9E5_FLOAT(mul(ycbcr_to_rec709, result_radiance_s));
+	denoiser_radiance_history_d_1[thread_id] = EncodeR9G9B9E5_FLOAT(mul(ycbcr_to_rec709, result_radiance_d));
 	denoiser_variance_1[thread_id]           = clamp(result_moments, 0.0, float16_max);
 	denoiser_accumulated_frame_count_1[thread_id] = result_frame_count / 255.0;
 }
@@ -319,8 +319,8 @@ void MainCS(uint2 group_id : SV_GroupID, uint thread_index : SV_GroupIndex) {
 	}
 	
 	if (enable_spatial_filtering || constants.pass_index == 1) {
-		denoiser_radiance_history_s_0[thread_id] = EncodeR9G9B9E5(sample_s);
-		denoiser_radiance_history_d_0[thread_id] = EncodeR9G9B9E5(sample_d);
+		denoiser_radiance_history_s_0[thread_id] = EncodeR9G9B9E5_FLOAT(sample_s);
+		denoiser_radiance_history_d_0[thread_id] = EncodeR9G9B9E5_FLOAT(sample_d);
 	}
 	
 	if (constants.pass_index == 1) {

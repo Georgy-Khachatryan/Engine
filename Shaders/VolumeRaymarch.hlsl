@@ -189,9 +189,9 @@ void MainCS(uint2 group_id : SV_GroupID, uint thread_index : SV_GroupIndex) {
 			float slice_transmittance = exp(-extinction_coefficients * delta_t);
 			float scattering_integral = transmittance * (1.0 - slice_transmittance) / extinction_coefficients;
 			float cloud_scattering_integral = cloud_scattering_coefficients * scattering_integral;
-			float fog_scattering_integral   = fog_scattering_coefficients   * scattering_integral;
+			float fog_scattering_integral   = fog_scattering_coefficients   * scattering_integral * fog_geometry_shadow;
 			
-			scattering.x += exp(-cloud_sun_optical_depth) * cloud_scattering_integral + exp(-fog_sun_optical_depth) * fog_scattering_integral * fog_geometry_shadow;
+			scattering.x += exp(-cloud_sun_optical_depth) * cloud_scattering_integral + exp(-fog_sun_optical_depth) * fog_scattering_integral;
 			scattering.y += cloud_radiance_transfer.x     * cloud_scattering_integral + fog_radiance_transfer.x     * fog_scattering_integral;
 			scattering.z += cloud_radiance_transfer.y     * cloud_scattering_integral + fog_radiance_transfer.y     * fog_scattering_integral;
 			transmittance *= slice_transmittance;
