@@ -3,75 +3,8 @@
 
 #if defined(GENERATED_LIGHTDATA_HLSL)
 #include "AtmosphereSampling.hlsl"
-#include "BasicHashTable.hlsl"
 #include "LightGridSampling.hlsl"
 #include "TextureSampling.hlsl"
-
-struct RadianceHashTableKey : HashTableKey {
-	
-};
-
-RadianceHashTableKey BuildRadianceHashTableKey(float3 shading_position, float3 world_space_camera_position, float3 world_space_normal) {
-	compile_const float min_hash_cell_size     = 1.0 / 128.0;
-	compile_const float inv_min_hash_cell_size = 1.0 / min_hash_cell_size;
-	
-	float distance_to_camera = length(shading_position - world_space_camera_position);
-	HashCellSize cell_size = QuantizeHashCellSize(distance_to_camera * scene.radiance_hash_table_distance_to_cell_size_scale, min_hash_cell_size, inv_min_hash_cell_size);
-	
-	uint3 cell_position = (s32x3)round(shading_position / cell_size.hash_cell_size);
-	uint3 cell_normal   = select(world_space_normal >= 0.0, 1u, 0u);
-	
-	uint2 key;
-	key.x = (cell_position.x & 0xFFFFu) | (cell_position.y                 << 16u);
-	key.y = (cell_position.z & 0xFFFFu) | ((cell_size.level_of_detail + 1) << 16u) | (cell_normal.x << 29) | (cell_normal.y << 30) | (cell_normal.z << 31);
-	
-	RadianceHashTableKey result;
-	result.key  = (u64)key.x | ((u64)key.y << 32);
-	result.hash = WyHash32(key.x, key.y);
-	
-	return result;
-}
-
-struct CdfHashTableKey : HashTableKey {
-	compile_const u32 normal_bit_count = 3u;
-};
-
-CdfHashTableKey BuildCdfHashTableKey(float3 shading_position, float3 world_space_camera_position, float3 world_space_normal) {
-	compile_const float min_hash_cell_size     = 1.0 / 128.0;
-	compile_const float inv_min_hash_cell_size = 1.0 / min_hash_cell_size;
-	
-	float distance_to_camera = length(shading_position - world_space_camera_position);
-	HashCellSize cell_size = QuantizeHashCellSize(distance_to_camera * scene.cdf_hash_table_distance_to_cell_size_scale, min_hash_cell_size, inv_min_hash_cell_size);
-	
-	uint3 cell_position = (s32x3)round(shading_position / cell_size.hash_cell_size);
-	uint2 cell_normal   = (uint2)clamp(EncodeOctahedralMap01(world_space_normal) * 8.0, 0.0, 7.0);
-	_Static_assert(CdfHashTableKey::normal_bit_count == 3, "Incorrect CdfHashTableKey normal bit count.");
-	
-	uint2 key;
-	key.x = (cell_position.x & 0xFFFFu) | (cell_position.y                 << 16u);
-	key.y = (cell_position.z & 0xFFFFu) | ((cell_size.level_of_detail + 1) << 16u) | (cell_normal.x << 26) | (cell_normal.y << 29);
-	
-	CdfHashTableKey result;
-	result.key  = (u64)key.x | ((u64)key.y << 32);
-	result.hash = WyHash32(key.x, key.y);
-	
-	return result;
-}
-
-
-s32x2 ComputeStochasticBilinearSamplePosition(float2 sample_uv, float2 guide_buffer_size, float2 motion_uv_offset, float2 blue_noise) {
-	float2 blue_noise_offset = ConcentricMapping(blue_noise);
-	float2 sample_position   = sample_uv * guide_buffer_size;
-	
-	float2 candidate_position_0 = sample_position + blue_noise_offset;
-	float2 candidate_position_1 = sample_position - blue_noise_offset;
-	
-	candidate_position_0 = select(candidate_position_0 < 0.0, candidate_position_1, candidate_position_0);
-	candidate_position_0 = select(candidate_position_0 >= guide_buffer_size, candidate_position_1, candidate_position_0);
-	
-	return (s32x2)floor(candidate_position_0 + motion_uv_offset * guide_buffer_size);
-}
-
 
 struct LightShadingInfo {
 	float3 light_direction;
@@ -90,7 +23,7 @@ LightShadingInfo ComputeLightShadingInfo(float3 shading_position, u32 light_enti
 		shading_info.shadow_ray_length = 1024.0;
 		shading_info.light_irradiance *= SampleTransmittanceLUT(scene.atmosphere, transmittance_lut, shading_position);
 		
-#if defined(DEFERRED_LIGHTING) || defined(INDIRECT_DIFFUSE) || defined(INDIRECT_SPECULAR)
+#if defined(SAMPLE_CLOUD_SHADOW_MAP)
 		float3 shadow_view_space_position = mul(scene.clouds.world_to_view, float4(shading_position, 1.0));
 		float4 shadow_clip_space_position = TransformViewToClipSpace(shadow_view_space_position, scene.clouds.view_to_clip_coef);
 		float2 shadow_uv_position = NdcToScreenUv(shadow_clip_space_position.xy);
@@ -105,7 +38,7 @@ LightShadingInfo ComputeLightShadingInfo(float3 shading_position, u32 light_enti
 			
 			shading_info.light_irradiance *= saturate(exp(-optical_depth));
 		}
-#endif // defined(DEFERRED_LIGHTING) || defined(INDIRECT_DIFFUSE) || defined(INDIRECT_SPECULAR)
+#endif // defined(SAMPLE_CLOUD_SHADOW_MAP)
 	} else {
 		float3 light_vector = light.light_position - shading_position;
 		float distance_to_light_square = dot(light_vector, light_vector);

@@ -54,8 +54,8 @@ float2 ComputeEpipolarParameters(float2 thread_uv, float view_space_ray_directio
 	u32 valid_edge_mask = 0;
 	valid_edge_mask |= Cross2D(float2(0.0, 0.0) - scene.fog.sun_direction_uv, ray_direction) > 0.0 ? 0x81 : 0x0;
 	valid_edge_mask |= Cross2D(float2(1.0, 0.0) - scene.fog.sun_direction_uv, ray_direction) > 0.0 ? 0x12 : 0x0;
-	valid_edge_mask |= Cross2D(float2(0.0, 1.0) - scene.fog.sun_direction_uv, ray_direction) > 0.0 ? 0x48 : 0x0;
 	valid_edge_mask |= Cross2D(float2(1.0, 1.0) - scene.fog.sun_direction_uv, ray_direction) > 0.0 ? 0x24 : 0x0;
+	valid_edge_mask |= Cross2D(float2(0.0, 1.0) - scene.fog.sun_direction_uv, ray_direction) > 0.0 ? 0x48 : 0x0;
 	valid_edge_mask &= ~(valid_edge_mask >> 4) & 0xF;
 	
 	u32 edge_index = valid_edge_mask ? firstbitlow(valid_edge_mask) : 0;
@@ -381,7 +381,7 @@ void MainCS(uint2 group_id : SV_GroupID, uint thread_index : SV_GroupIndex) {
 	RayQuery<
 		RAY_FLAG_CULL_NON_OPAQUE |
 		RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES |
-		RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH |
+		// RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH |
 		RAY_FLAG_NONE
 	> ray_query;
 	

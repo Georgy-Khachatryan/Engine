@@ -129,6 +129,7 @@ static void WorldComponentEntityView(StackAllocator* alloc, WorldEntitySystem& w
 				"GeometryID",
 				"MaterialID",
 				"LevelOfDetail",
+				"RadianceCache",
 			};
 			static_assert(ArraySize(debug_visualization_mode_names) == (u32)DebugVisualizationMode::Count);
 			
@@ -144,7 +145,7 @@ static void WorldComponentEntityView(StackAllocator* alloc, WorldEntitySystem& w
 			
 			if (ImGui::BeginTableItem("Reset Reference Path Tracer")) {
 				ImGui::SetNextItemShortcut(ImGuiKey_R, ImGuiInputFlags_RouteGlobal | ImGuiInputFlags_RouteOverFocused | ImGuiInputFlags_Repeat);
-				renderer_world.reset_reference_path_tracer |= ImGui::Button("Reset", ImVec2(ImGui::GetContentRegionAvail().x, 0.f));
+				renderer_world.reset_reference_path_tracer |= ImGui::Button("Reset", ImVec2(-1.f, 0.f));
 				ImGui::EndTableItem();
 			}
 		}
@@ -649,7 +650,7 @@ static bool AssetComponentEntityView(StackAllocator* alloc, AssetEntitySystem& a
 	
 	if (entity.mesh_runtime_data_layout) {
 		if (ImGui::BeginTableItem("Reload From Source")) {
-			if (ImGui::Button("Reload", ImVec2(ImGui::GetContentRegionAvail().x, 0.f))) {
+			if (ImGui::Button("Reload", ImVec2(-1.f, 0.f))) {
 				should_recreate_asset = true;
 				entity.mesh_runtime_data_layout->version = 0;
 			}
@@ -732,7 +733,7 @@ static bool AssetComponentEntityView(StackAllocator* alloc, AssetEntitySystem& a
 	
 	if (entity.texture_runtime_data_layout) {
 		if (ImGui::BeginTableItem("Reload From Source")) {
-			if (ImGui::Button("Reload", ImVec2(ImGui::GetContentRegionAvail().x, 0.f))) {
+			if (ImGui::Button("Reload", ImVec2(-1.f, 0.f))) {
 				should_recreate_asset = true;
 				entity.texture_runtime_data_layout->version = 0;
 			}

@@ -2,7 +2,9 @@
 
 #if defined(DEBUG_VISUALIZATION)
 #include "Generated/MeshData.hlsl"
+#include "Generated/LightData.hlsl"
 #include "MeshletVertexDecoding.hlsl"
+#include "LightingHashTables.hlsl"
 
 compile_const u32 thread_group_size = 16;
 
@@ -117,6 +119,23 @@ void MainCS(uint2 group_id : SV_GroupID, uint thread_index : SV_GroupIndex) {
 		}
 		
 		break;
+	} case DebugVisualizationMode::RadianceCache: {
+		float4 normal_roughness = gb_normal_roughness[thread_id];
+		float3 world_space_normal = DecodeHemiOctahedralMap01(normal_roughness.xy) * float3(1.0, 1.0, normal_roughness.w * 2.0 - 1.0);
+		
+		float3 view_space_position  = TransformScreenUvToViewSpace(thread_uv, depth, scene.clip_to_view_coef);
+		float3 world_space_position = mul(scene.view_to_world, float4(view_space_position, 1.0));
+		
+		world_space_position += ComputeNormalBiasFromDepth(world_space_normal, view_space_position.z);
+		
+		RadianceHashTableKey key = BuildRadianceHashTableKey(world_space_position, scene.world_space_camera_position, world_space_normal);
+		HashTableFindResult find_result = HashTableFind(radiance_hash_table_keys, key, LightingConstants::radiance_hash_table_size);
+		if (find_result.is_found) {
+			u32 src_index  = find_result.hash_index;
+			u32 src_offset = src_index * sizeof(float16x4);
+			
+			result = radiance_hash_table_values.Load<float16x3>(src_offset).xyz * scene.exposure_estimate;
+		}
 	} default: {
 		break;
 	}

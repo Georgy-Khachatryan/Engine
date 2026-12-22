@@ -139,12 +139,11 @@ void MeshletCullingRenderPass::RecordPass(RecordContext* record_context) {
 	CmdSetPipelineState(record_context, pipeline_ids[(u32)pass]);
 	
 	if (pass == MeshletCullingPass::Raytracing) {
-		descriptor_table.texture_streaming_feedback = VirtualResourceID::None;
-		descriptor_table.meshlet_culling_commands   = VirtualResourceID::RtMeshletCullingCommands;
-		descriptor_table.visible_meshlets           = VirtualResourceID::RtVisibleMeshlets;
-		descriptor_table.culling_hzb                = VirtualResourceID::None;
+		descriptor_table.meshlet_culling_commands = VirtualResourceID::RtMeshletCullingCommands;
+		descriptor_table.visible_meshlets         = VirtualResourceID::RtVisibleMeshlets;
+		descriptor_table.culling_hzb              = VirtualResourceID::None;
 	} else {
-		descriptor_table.instance_meshlet_counts    = VirtualResourceID::None;
+		descriptor_table.instance_meshlet_counts  = VirtualResourceID::None;
 	}
 	
 	CmdSetRootArgument(record_context, root_signature.descriptor_table, descriptor_table);

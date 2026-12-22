@@ -675,7 +675,7 @@ struct MeshletConstants {
 	compile_const u32 meshlet_culling_command_count      = meshlet_culling_command_bin_size * (meshlet_culling_command_bin_count + disocclusion_bin_count);
 	compile_const u32 rt_meshlet_culling_command_count   = meshlet_culling_command_bin_size * meshlet_culling_command_bin_count;
 	
-	compile_const u32 max_meshlet_blas_count  = 512;
+	compile_const u32 max_meshlet_blas_count  = 1  * 1024;
 	compile_const u32 max_total_blas_meshlets = 64 * 1024;
 	compile_const u32 max_meshlets_per_blas   = 16 * 1024;
 	
@@ -1165,7 +1165,7 @@ struct LightingConstants {
 	compile_const u32 cdf_tile_size                   = 1u << cdf_mip_count;
 	compile_const u32 cdf_tile_area                   = cdf_tile_size * cdf_tile_size;
 	compile_const float inv_cdf_tile_area             = 1.f / cdf_tile_area;
-	compile_const u32 cdf_hash_table_atlas_size_tiles = 128u;
+	compile_const u32 cdf_hash_table_atlas_size_tiles = 256u;
 	compile_const u32 cdf_hash_table_atlas_size       = cdf_hash_table_atlas_size_tiles * cdf_tile_size;
 	
 	compile_const u32 visible_light_tile_size = 8;
@@ -1173,6 +1173,8 @@ struct LightingConstants {
 	
 	compile_const u32 radiance_hash_table_size = 1024u * 1024u;
 	compile_const u32 cdf_hash_table_size      = cdf_hash_table_atlas_size_tiles * cdf_hash_table_atlas_size_tiles;
+	
+	compile_const u32 radiance_cache_strata_size = 5;
 };
 
 NOTES(Meta::ShaderName{ "DeferredLighting.hlsl"_sl })
@@ -1233,13 +1235,69 @@ struct BuildVisibleLightTileListRenderPass {
 	inline static PipelineID pipeline_id;
 };
 
+NOTES(Meta::ShaderName{ "RadianceCache.hlsl"_sl })
+enum struct RadianceCacheShaders : u32 {
+	RadianceCacheTrace  = 1u << 0,
+	RadianceCacheUpdate = 1u << 1,
+};
+ENUM_FLAGS_OPERATORS(RadianceCacheShaders);
+
+NOTES(Meta::RenderPass{})
+struct RadianceCacheTraceRenderPass {
+	RENDER_PASS_GENERATED_CODE();
+	
+	struct Descriptors : HLSL::BaseDescriptorTable {
+		HLSL::Texture2D<float3>                     ggx_single_scattering_energy_lut = VirtualResourceID::GgxSingleScatteringEnergyLUT;
+		HLSL::Texture2D<float3>                     sky_panorama_lut                 = VirtualResourceID::SkyPanoramaLut;
+		HLSL::Texture2D<float3>                     transmittance_lut                = VirtualResourceID::TransmittanceLut;
+		HLSL::Texture2D<float>                      depth_stencil                    = VirtualResourceID::DepthStencil;
+		HLSL::Texture2D<float4>                     gb_albedo_metalness              = VirtualResourceID::GBufferAlbedoMetalness;
+		HLSL::Texture2D<float4>                     gb_normal_roughness              = VirtualResourceID::GBufferNormalRoughness;
+		HLSL::RegularBuffer<GpuLightEntityData>     light_entity_data                = VirtualResourceID::GpuLightEntityData;
+		HLSL::RegularBuffer<GpuTransform>           mesh_transforms                  = VirtualResourceID::MeshEntityGpuTransform;
+		HLSL::RegularBuffer<GpuMeshAssetData>       mesh_asset_data                  = VirtualResourceID::GpuMeshAssetData;
+		HLSL::RegularBuffer<GpuMeshEntityData>      mesh_entity_data                 = VirtualResourceID::GpuMeshEntityData;
+		HLSL::RegularBuffer<GpuMaterialTextureData> material_texture_data            = VirtualResourceID::MaterialAssetTextureData;
+		HLSL::ByteBuffer                            mesh_asset_buffer                = VirtualResourceID::MeshAssetBuffer;
+		HLSL::RegularBuffer<u32>                    light_culling_grid               = VirtualResourceID::LightCullingGrid;
+		HLSL::Texture2D<float3>                     cloud_shadow_map                 = VirtualResourceID::CloudShadowMap0;
+		HLSL::TopLevelRTAS                          scene_tlas                       = VirtualResourceID::SceneTLAS;
+		HLSL::RWRegularBuffer<u64>                  radiance_hash_table_keys         = VirtualResourceID::RadianceHashTableKeys;
+		HLSL::RWByteBuffer                          radiance_hash_table_values       = VirtualResourceID::RadianceHashTableValues;
+	};
+	
+	struct RootSignature : HLSL::BaseRootSignature {
+		HLSL::ConstantBuffer<SceneConstants> scene;
+		HLSL::DescriptorTable<Descriptors> descriptor_table;
+	};
+	
+	inline static PipelineID pipeline_id;
+};
+
+NOTES(Meta::RenderPass{})
+struct RadianceCacheUpdateRenderPass {
+	RENDER_PASS_GENERATED_CODE();
+	
+	struct Descriptors : HLSL::BaseDescriptorTable {
+		HLSL::RWRegularBuffer<u64> radiance_hash_table_keys   = VirtualResourceID::RadianceHashTableKeys;
+		HLSL::RWByteBuffer         radiance_hash_table_values = VirtualResourceID::RadianceHashTableValues;
+	};
+	
+	struct RootSignature : HLSL::BaseRootSignature {
+		HLSL::ConstantBuffer<SceneConstants> scene;
+		HLSL::DescriptorTable<Descriptors> descriptor_table;
+	};
+	
+	inline static PipelineID pipeline_id;
+};
+
+
 NOTES(Meta::ShaderName{ "IndirectLighting.hlsl"_sl })
 enum struct IndirectLightingShaders : u32 {
 	IndirectDiffuse         = 1u << 0,
 	IndirectSpecular        = 1u << 1,
-	UpdateRadianceHashTable = 1u << 2,
-	UpdateCdfHashTable      = 1u << 3,
-	IndirectDiffuseTileCDF  = 1u << 4,
+	UpdateCdfHashTable      = 1u << 2,
+	IndirectDiffuseTileCDF  = 1u << 3,
 };
 ENUM_FLAGS_OPERATORS(IndirectLightingShaders);
 
@@ -1307,23 +1365,6 @@ struct IndirectSpecularRenderPass {
 		HLSL::RWRegularBuffer<u64>                  radiance_hash_table_keys         = VirtualResourceID::RadianceHashTableKeys;
 		HLSL::RWByteBuffer                          radiance_hash_table_values       = VirtualResourceID::RadianceHashTableValues;
 		HLSL::RWTexture2D<u32>                      indirect_specular                = VirtualResourceID::IndirectSpecular;
-	};
-	
-	struct RootSignature : HLSL::BaseRootSignature {
-		HLSL::ConstantBuffer<SceneConstants> scene;
-		HLSL::DescriptorTable<Descriptors> descriptor_table;
-	};
-	
-	inline static PipelineID pipeline_id;
-};
-
-NOTES(Meta::RenderPass{})
-struct UpdateRadianceHashTableRenderPass {
-	RENDER_PASS_GENERATED_CODE();
-	
-	struct Descriptors : HLSL::BaseDescriptorTable {
-		HLSL::RWRegularBuffer<u64> radiance_hash_table_keys   = VirtualResourceID::RadianceHashTableKeys;
-		HLSL::RWByteBuffer         radiance_hash_table_values = VirtualResourceID::RadianceHashTableValues;
 	};
 	
 	struct RootSignature : HLSL::BaseRootSignature {
@@ -1922,6 +1963,8 @@ struct DebugVisualizationRenderPass {
 		HLSL::ByteBuffer                       mesh_asset_buffer   = VirtualResourceID::MeshAssetBuffer;
 		HLSL::RegularBuffer<uint2>             visible_meshlets    = VirtualResourceID::VisibleMeshlets;
 		HLSL::RWTexture2D<float4>              scene_radiance      = VirtualResourceID::None;
+		HLSL::RWRegularBuffer<u64>             radiance_hash_table_keys   = VirtualResourceID::RadianceHashTableKeys;
+		HLSL::RWByteBuffer                     radiance_hash_table_values = VirtualResourceID::RadianceHashTableValues;
 	};
 	
 	struct RootSignature : HLSL::BaseRootSignature {

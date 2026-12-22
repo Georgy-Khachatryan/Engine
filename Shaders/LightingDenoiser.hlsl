@@ -293,6 +293,11 @@ void MainCS(uint2 group_id : SV_GroupID, uint thread_index : SV_GroupIndex) {
 				gaussian_weight *= smoothstep(PI * (5.0 / 180.0), 0.0, acos_approximate);
 			}
 			
+			{
+				float sharpness = 128.0 * saturate(history_frame_count / blur_frame_count);
+				gaussian_weight.x *= saturate(exp2(-sharpness * abs(normal_roughness.z - sample_normal_roughness.z)));
+			}
+			
 			if (standard_deviation_s > 0.0 || standard_deviation_d > 0.0) {
 				float sharpness = 8.0 * saturate(history_frame_count / blur_frame_count);
 				gaussian_weight.x *= saturate(exp2(-sharpness * abs(sample_moments.x - moments.x) / max(standard_deviation_s, 1.0 / 1024.0)));

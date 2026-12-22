@@ -190,6 +190,9 @@ struct SceneConstants {
 	compile_const u32 light_grid_cascade_count = 8;
 	FixedCountArray<float4, light_grid_cascade_count> light_grid_cascade_descs;
 	
+	float2 radiance_cache_target_size;
+	float2 inv_radiance_cache_target_size;
+	
 	AtmosphereConstants atmosphere;
 	CloudConstants clouds;
 	FogConstants fog;
@@ -347,6 +350,7 @@ enum struct DebugVisualizationMode : u32 {
 	GeometryID     = 12,
 	MaterialID     = 13,
 	LevelOfDetail  = 14,
+	RadianceCache  = 15,
 	
 	Count
 };

@@ -237,7 +237,6 @@ void UpdateMeshStreamingSystem(MeshStreamingSystem* system, AsyncTransferQueue* 
 			}
 		}
 		
-		// TODO: Implement defragmentation.
 		// If we overflow the buffer start deallocating unused or low priority meshes.
 		// Don't deallocate failed_to_allocate_memory_size as the allocation failures might be caused by fragmentation.
 		u64 required_memory_size = system->total_allocated_size + failed_to_allocate_memory_size;

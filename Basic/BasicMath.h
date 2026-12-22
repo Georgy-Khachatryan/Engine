@@ -26,8 +26,6 @@ inline u64 DepositBits(u64 value, u64 mask) { return _pdep_u64(value, mask); }
 inline u64 ExtractBits(u64 value, u64 mask) { return _pext_u64(value, mask); }
 inline u64 CreateBitMask(u64 bit_count) { return bit_count >= 64 ? u64_max : ((1llu << bit_count) - 1); }
 
-inline u64 AlignUp(u64 size, u64 alignment) { DebugAssert(IsPowerOfTwo(alignment), "Invalid alignment '0x%x'. Alignment must be a power of 2.", alignment); return (size + alignment - 1) & ~(alignment - 1); }
-inline u32 AlignUp(u32 size, u32 alignment) { DebugAssert(IsPowerOfTwo32(alignment), "Invalid alignment '0x%x'. Alignment must be a power of 2.", alignment); return (size + alignment - 1) & ~(alignment - 1); }
 inline u64 RoundUp(u64 size, u64 alignment) { return ((size + alignment - 1) / alignment) * alignment; }
 inline u32 RoundUp(u32 size, u32 alignment) { return ((size + alignment - 1) / alignment) * alignment; }
 inline u64 RoundDown(u64 size, u64 alignment) { return (size / alignment) * alignment; }
@@ -171,6 +169,12 @@ inline uint4 DivideAndRoundUpLog2(uint4 numerator, u32 offset) { return (numerat
 inline uint2 DivideAndRoundUpLog2(uint2 numerator, uint2 offset) { return (numerator + ((uint2(1u) << offset) - 1)) >> offset; }
 inline uint3 DivideAndRoundUpLog2(uint3 numerator, uint3 offset) { return (numerator + ((uint3(1u) << offset) - 1)) >> offset; }
 inline uint4 DivideAndRoundUpLog2(uint4 numerator, uint4 offset) { return (numerator + ((uint4(1u) << offset) - 1)) >> offset; }
+
+inline u32 AlignUp(u32 size, u32 alignment) { DebugAssert(IsPowerOfTwo32(alignment), "Invalid alignment '0x%x'. Alignment must be a power of 2.", alignment); return (size + alignment - 1) & ~(alignment - 1); }
+inline u64 AlignUp(u64 size, u64 alignment) { DebugAssert(IsPowerOfTwo(alignment), "Invalid alignment '0x%x'. Alignment must be a power of 2.", alignment); return (size + alignment - 1) & ~(alignment - 1); }
+inline uint2 AlignUp(uint2 size, u32 alignment) { DebugAssert(IsPowerOfTwo32(alignment), "Invalid alignment '0x%x'. Alignment must be a power of 2.", alignment); return (size + alignment - 1) & ~(alignment - 1); }
+inline uint3 AlignUp(uint3 size, u32 alignment) { DebugAssert(IsPowerOfTwo32(alignment), "Invalid alignment '0x%x'. Alignment must be a power of 2.", alignment); return (size + alignment - 1) & ~(alignment - 1); }
+inline uint4 AlignUp(uint4 size, u32 alignment) { DebugAssert(IsPowerOfTwo32(alignment), "Invalid alignment '0x%x'. Alignment must be a power of 2.", alignment); return (size + alignment - 1) & ~(alignment - 1); }
 
 
 namespace Math {

@@ -455,6 +455,11 @@ void MainCS(uint thread_id : SV_DispatchThreadID, uint thread_index : SV_GroupIn
 	}
 #endif // defined(MAIN_PASS) || defined(DISOCCLUSION_PASS)
 	
+#if defined(RAYTRACING_PASS)
+	// Request the minimum residency for RT so geometry doesn't fully disappear outside of the main view.
+	BitArraySetBit(meshlet_streaming_feedback, 0, mesh_asset.feedback_buffer_offset);
+#endif // defined(RAYTRACING_PASS)
+	
 	if ((group.residency_mask & target_residency_mask) == 0) return;
 	
 	uint meshlet_offset = group.meshlet_offset; // Offset from the beginning of the first page, in meshlets.
@@ -497,13 +502,11 @@ void AppendOccludedMeshlet(uint mesh_entity_index, uint meshlet_culling_data_off
 #endif // defined(MAIN_PASS) && defined(ENABLE_DISOCCLUSION_PASS)
 }
 
-#if defined(MAIN_PASS) || defined(DISOCCLUSION_PASS)
 void WriteTextureStreamingFeedback(u32 texture_index, u32 target_resolution) {
 	if ((texture_index & MaterialTextureIndexFlags::UseDefault) == MaterialTextureIndexFlags::None) {
 		InterlockedMax(texture_streaming_feedback[texture_index], target_resolution);
 	}
 }
-#endif // defined(MAIN_PASS) || defined(DISOCCLUSION_PASS)
 
 
 [ThreadGroupSize(thread_group_size, 1, 1)]
@@ -558,12 +561,12 @@ void MainCS(uint thread_id : SV_DispatchThreadID, uint thread_index : SV_GroupIn
 	}
 	if (meshlet_visibility_status != VisibilityStatus::Visible) return;
 	
-#if defined(MAIN_PASS) || defined(DISOCCLUSION_PASS)
 	// Write streaming feedback for textures.
 	u32 material_asset_index = mesh_entity.material_table[meshlet.geometry_index];
 	if (material_asset_index != u32_max) {
 		GpuMaterialTextureData material = material_texture_data[material_asset_index];
 		
+#if defined(MAIN_PASS) || defined(DISOCCLUSION_PASS)
 		float3 center_world_space = TransformModelToWorldSpace(meshlet.aabb_center, model_to_world);
 		
 		float numerator   = length(center_world_space - scene.world_space_camera_position);
@@ -572,13 +575,18 @@ void MainCS(uint thread_id : SV_DispatchThreadID, uint thread_index : SV_GroupIn
 		float screen_pixel_to_mesh_uv_scale = saturate(meshlet.world_to_uv_scale * (numerator / denominator)); // uv/pixel
 		u32 target_resolution = (u32)max(1.0 / screen_pixel_to_mesh_uv_scale, 1.0); // pixels/uv
 		// On CPU: texture_size / target_resolution -> texels/uv / pixels/uv -> texels/pixel
+#endif // defined(MAIN_PASS) || defined(DISOCCLUSION_PASS)
+		
+#if defined(RAYTRACING_PASS)
+		// Request the minimum residency for RT so textures don't become black outside of the main view.
+		u32 target_resolution = 32;
+#endif // defined(RAYTRACING_PASS)
 		
 		WriteTextureStreamingFeedback(material.albedo, target_resolution);
 		WriteTextureStreamingFeedback(material.normal, target_resolution);
 		WriteTextureStreamingFeedback(material.roughness, target_resolution);
 		WriteTextureStreamingFeedback(material.metalness, target_resolution);
 	}
-#endif // defined(MAIN_PASS) || defined(DISOCCLUSION_PASS)
 	
 #if defined(MAIN_PASS) || defined(DISOCCLUSION_PASS)
 	uint visible_meshlet_index = 0;

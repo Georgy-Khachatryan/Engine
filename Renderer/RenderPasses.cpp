@@ -382,6 +382,9 @@ static void CreateSceneConstants(RecordContext* record_context, uint2 render_tar
 	scene.radiance_hash_table_distance_to_cell_size_scale   = world_entity.lighting_settings->radiance_hash_table_target_cell_size_pixels * (scene.clip_to_view_coef.x * scene.inv_render_target_size.x * 2.f);
 	scene.cdf_hash_table_distance_to_cell_size_scale        = world_entity.lighting_settings->cdf_hash_table_target_cell_size_pixels      * (scene.clip_to_view_coef.x * scene.inv_render_target_size.x * 2.f);
 	
+	scene.radiance_cache_target_size = float2(AlignUp(DivideAndRoundUp(render_target_size, LightingConstants::radiance_cache_strata_size), 16u));
+	scene.inv_radiance_cache_target_size = float2(1.f) / scene.radiance_cache_target_size;
+	
 	scene.indirect_lighting_min_roughness = world_entity.lighting_settings->indirect_lighting_min_roughness;
 	
 	scene.visible_light_tile_list_size = DivideAndRoundUp(render_target_size, LightingConstants::visible_light_tile_size);
@@ -634,10 +637,12 @@ void BuildRenderPassesForFrame(RendererContext* renderer_context, RecordContext*
 	}
 	
 	{
+		render_passes.Add<RadianceCacheTraceRenderPass>();
+		render_passes.Add<RadianceCacheUpdateRenderPass>();
+		
 		render_passes.Add<IndirectDiffuseRenderPass>();
 		render_passes.Add<IndirectSpecularRenderPass>();
 		
-		render_passes.Add<UpdateRadianceHashTableRenderPass>();
 		render_passes.Add<UpdateCdfHashTableRenderPass>();
 		render_passes.Add<IndirectDiffuseTileCdfRenderPass>();
 	}

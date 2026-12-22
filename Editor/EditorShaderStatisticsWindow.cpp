@@ -19,7 +19,7 @@ void EditorShaderStatisticsWindow(StackAllocator* alloc, GraphicsContext* graphi
 		ImGui::BeginMainMenuBarEx();
 		
 		ImGui::AlignTextToFramePadding();
-		ImGui::TextColored(ImVec4(0.9f, 0.07f, 0.14f, 1.f), "Failed Pipeline Count: %u", statistics.dirty_pipeline_count);
+		ImGui::TextColored(ImVec4(0.9f, 0.07f, 0.14f, 1.f), "Failed Pipeline Count: %u/%u", statistics.dirty_pipeline_count, (u32)statistics.pipeline_statistics.count);
 		
 		ImGui::EndMainMenuBarEx();
 	}
@@ -27,7 +27,7 @@ void EditorShaderStatisticsWindow(StackAllocator* alloc, GraphicsContext* graphi
 	ImGui::Begin("Shader Statistics");
 	defer{ ImGui::End(); };
 	
-	ImGui::Text("Failed Pipeline Count: %u", statistics.dirty_pipeline_count);
+	ImGui::Text("Failed Pipeline Count: %u/%u", statistics.dirty_pipeline_count, (u32)statistics.pipeline_statistics.count);
 	
 	auto table_flags = ImGuiTableFlags_Resizable | ImGuiTableFlags_BordersInner | ImGuiTableFlags_PadOuterX | ImGuiTableFlags_ScrollY | ImGuiTableFlags_Sortable | ImGuiTableFlags_SortMulti;
 	if (ImGui::BeginTable("ShaderStatistics", (u32)ShaderStatisticsColumnID::Count, table_flags) == false) return;
