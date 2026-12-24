@@ -5,6 +5,7 @@
 #include "Generated/LightData.hlsl"
 #include "MeshletVertexDecoding.hlsl"
 #include "LightingHashTables.hlsl"
+#include "LightGridSampling.hlsl"
 
 compile_const u32 thread_group_size = 16;
 
@@ -120,6 +121,7 @@ void MainCS(uint2 group_id : SV_GroupID, uint thread_index : SV_GroupIndex) {
 		
 		break;
 	} case DebugVisualizationMode::RadianceCache: {
+	case DebugVisualizationMode::RadianceCacheCellID:
 		float4 normal_roughness = gb_normal_roughness[thread_id];
 		float3 world_space_normal = DecodeHemiOctahedralMap01(normal_roughness.xy) * float3(1.0, 1.0, normal_roughness.w * 2.0 - 1.0);
 		
@@ -129,13 +131,64 @@ void MainCS(uint2 group_id : SV_GroupID, uint thread_index : SV_GroupIndex) {
 		world_space_position += ComputeNormalBiasFromDepth(world_space_normal, view_space_position.z);
 		
 		RadianceHashTableKey key = BuildRadianceHashTableKey(world_space_position, scene.world_space_camera_position, world_space_normal);
-		HashTableFindResult find_result = HashTableFind(radiance_hash_table_keys, key, LightingConstants::radiance_hash_table_size);
-		if (find_result.is_found) {
-			u32 src_index  = find_result.hash_index;
-			u32 src_offset = src_index * sizeof(float16x4);
-			
-			result = radiance_hash_table_values.Load<float16x3>(src_offset).xyz * scene.exposure_estimate;
+		if (constants.mode == DebugVisualizationMode::RadianceCache) {
+			HashTableFindResult find_result = HashTableFind(radiance_hash_table_keys, key, LightingConstants::radiance_hash_table_size);
+			if (find_result.is_found) {
+				u32 src_index  = find_result.hash_index;
+				u32 src_offset = src_index * sizeof(float16x4);
+				
+				result = radiance_hash_table_values.Load<float16x3>(src_offset).xyz * scene.exposure_estimate;
+			}
+		} else {
+			result = RandomColor(key.hash);
 		}
+		
+		break;
+	} case DebugVisualizationMode::LightCullingGrid: {
+	case DebugVisualizationMode::LightCullingGridCellID:
+		float4 normal_roughness = gb_normal_roughness[thread_id];
+		float3 world_space_normal = DecodeHemiOctahedralMap01(normal_roughness.xy) * float3(1.0, 1.0, normal_roughness.w * 2.0 - 1.0);
+		
+		float3 view_space_position  = TransformScreenUvToViewSpace(thread_uv, depth, scene.clip_to_view_coef);
+		float3 world_space_position = mul(scene.view_to_world, float4(view_space_position, 1.0));
+		
+		world_space_position += ComputeNormalBiasFromDepth(world_space_normal, view_space_position.z);
+		
+		u32 cell_offset = ComputeLightGridCellOffset(world_space_position);
+		if (constants.mode == DebugVisualizationMode::LightCullingGrid) {
+			u32 light_count = light_culling_grid[cell_offset];
+			result = ViridisHeatMap((float)light_count * constants.heatmap_scale * rcp((float)LightCullingConstants::max_lights_per_cell));
+		} else {
+			result = RandomColor(cell_offset);
+		}
+		
+		break;
+	} case DebugVisualizationMode::VisibleLightTiles: {
+		uint2 tile_id = thread_id / LightingConstants::visible_light_tile_size;
+		uint2 tile_list_size = scene.visible_light_tile_list_size;
+		
+		u32 tile_index  = (tile_list_size.x * tile_id.y + tile_id.x) + (scene.frame_index & 0x1 ? 0 : tile_list_size.x * tile_list_size.y);
+		u32 tile_offset = tile_index * LightingConstants::visible_light_tile_area;
+		
+		u32 light_count = 0;
+		for (u32 i = 0; i < LightingConstants::visible_light_tile_area; i += 1) {
+			if (visible_light_tile_list[tile_offset + i] == u32_max) break;
+			light_count += 1;
+		}
+		
+		result = ViridisHeatMap((float)light_count * constants.heatmap_scale * rcp((float)LightingConstants::visible_light_tile_area));
+		
+		if (any((thread_id % LightingConstants::visible_light_tile_size) == 0)) {
+			result = 0.0;
+		}
+		
+		break;
+	} case DebugVisualizationMode::DiffuseLighting: {
+		result = denoised_diffuse_lighting[thread_id] * scene.exposure_estimate;
+		break;
+	} case DebugVisualizationMode::SpecularLighting: {
+		result = denoised_specular_lighting[thread_id] * scene.exposure_estimate;
+		break;
 	} default: {
 		break;
 	}

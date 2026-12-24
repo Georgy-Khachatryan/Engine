@@ -1951,25 +1951,31 @@ struct DebugVisualizationRenderPass {
 	
 	VirtualResourceID scene_radiance = VirtualResourceID::None;
 	DebugVisualizationMode mode = DebugVisualizationMode::None;
+	float heatmap_scale = 1.f;
 	
 	struct Descriptors : HLSL::BaseDescriptorTable {
-		HLSL::Texture2D<float>                 depth_stencil       = VirtualResourceID::DepthStencil;
-		HLSL::Texture2D<u32>                   visibility_buffer   = VirtualResourceID::VisibilityBuffer;
-		HLSL::Texture2D<float4>                gb_albedo_metalness = VirtualResourceID::GBufferAlbedoMetalness;
-		HLSL::Texture2D<float4>                gb_normal_roughness = VirtualResourceID::GBufferNormalRoughness;
-		HLSL::RegularBuffer<GpuTransform>      mesh_transforms     = VirtualResourceID::MeshEntityGpuTransform;
-		HLSL::RegularBuffer<GpuMeshAssetData>  mesh_asset_data     = VirtualResourceID::GpuMeshAssetData;
-		HLSL::RegularBuffer<GpuMeshEntityData> mesh_entity_data    = VirtualResourceID::GpuMeshEntityData;
-		HLSL::ByteBuffer                       mesh_asset_buffer   = VirtualResourceID::MeshAssetBuffer;
-		HLSL::RegularBuffer<uint2>             visible_meshlets    = VirtualResourceID::VisibleMeshlets;
-		HLSL::RWTexture2D<float4>              scene_radiance      = VirtualResourceID::None;
+		HLSL::Texture2D<float>                 depth_stencil              = VirtualResourceID::DepthStencil;
+		HLSL::Texture2D<u32>                   visibility_buffer          = VirtualResourceID::VisibilityBuffer;
+		HLSL::Texture2D<float4>                gb_albedo_metalness        = VirtualResourceID::GBufferAlbedoMetalness;
+		HLSL::Texture2D<float4>                gb_normal_roughness        = VirtualResourceID::GBufferNormalRoughness;
+		HLSL::RegularBuffer<GpuTransform>      mesh_transforms            = VirtualResourceID::MeshEntityGpuTransform;
+		HLSL::RegularBuffer<GpuMeshAssetData>  mesh_asset_data            = VirtualResourceID::GpuMeshAssetData;
+		HLSL::RegularBuffer<GpuMeshEntityData> mesh_entity_data           = VirtualResourceID::GpuMeshEntityData;
+		HLSL::ByteBuffer                       mesh_asset_buffer          = VirtualResourceID::MeshAssetBuffer;
+		HLSL::RegularBuffer<uint2>             visible_meshlets           = VirtualResourceID::VisibleMeshlets;
 		HLSL::RWRegularBuffer<u64>             radiance_hash_table_keys   = VirtualResourceID::RadianceHashTableKeys;
 		HLSL::RWByteBuffer                     radiance_hash_table_values = VirtualResourceID::RadianceHashTableValues;
+		HLSL::RegularBuffer<u32>               light_culling_grid         = VirtualResourceID::LightCullingGrid;
+		HLSL::RegularBuffer<u32>               visible_light_tile_list    = VirtualResourceID::VisibleLightTileList;
+		HLSL::Texture2D<float3>                denoised_diffuse_lighting  = VirtualResourceID::DenoiserRadianceHistoryD0;
+		HLSL::Texture2D<float3>                denoised_specular_lighting = VirtualResourceID::DenoiserRadianceHistoryS0;
+		HLSL::RWTexture2D<float4>              scene_radiance             = VirtualResourceID::None;
 	};
 	
 	struct RootSignature : HLSL::BaseRootSignature {
 		struct PushConstants {
 			DebugVisualizationMode mode = DebugVisualizationMode::None;
+			float heatmap_scale = 1.f;
 		};
 		
 		HLSL::PushConstantBuffer<PushConstants> constants;

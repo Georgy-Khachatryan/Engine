@@ -335,24 +335,41 @@ struct AutomaticExposureHistogram {
 
 NOTES(Meta::HlslFile{ "DebugVisualizationData.hlsl"_sl })
 enum struct DebugVisualizationMode : u32 {
-	None           = 0,
-	Albedo         = 1,
-	Normal         = 2,
-	Roughness      = 3,
-	Metalness      = 4,
-	Depth          = 5,
-	VertexNormal   = 6,
-	VertexTangent  = 7,
-	VertexTexcoord = 8,
-	TriangleID     = 9,
-	MeshletID      = 10,
-	MeshEntityID   = 11,
-	GeometryID     = 12,
-	MaterialID     = 13,
-	LevelOfDetail  = 14,
-	RadianceCache  = 15,
+	None                   = 0,
+	Albedo                 = 1,
+	Normal                 = 2,
+	Roughness              = 3,
+	Metalness              = 4,
+	Depth                  = 5,
+	VertexNormal           = 6,
+	VertexTangent          = 7,
+	VertexTexcoord         = 8,
+	TriangleID             = 9,
+	MeshletID              = 10,
+	MeshEntityID           = 11,
+	GeometryID             = 12,
+	MaterialID             = 13,
+	LevelOfDetail          = 14,
+	RadianceCache          = 15,
+	RadianceCacheCellID    = 16,
+	LightCullingGrid       = 17,
+	LightCullingGridCellID = 18,
+	VisibleLightTiles      = 19,
+	DiffuseLighting        = 20,
+	SpecularLighting       = 21,
 	
-	Count
+	Count,
+	
+	HdrOutput =
+		(1u << RadianceCache) |
+		(1u << DiffuseLighting) |
+		(1u << SpecularLighting) |
+		None,
+	
+	HeatmapScale =
+		(1u << LightCullingGrid) |
+		(1u << VisibleLightTiles) |
+		None,
 };
 
 NOTES(Meta::HlslFile{ "DebugVisualizationData.hlsl"_sl })
@@ -423,6 +440,7 @@ struct RendererWorld {
 	SceneOutputScreenshotState output_screenshot_state;
 	
 	DebugVisualizationMode debug_visualization_mode = DebugVisualizationMode::None;
+	float debug_visualization_heatmap_scale = 1.f;
 	DebugFreezeCullingCamera debug_freeze_culling_camera;
 	MeshletCullingStatistics meshlet_culling_statistics;
 	AutomaticExposureHistogram automatic_exposure_histogram;

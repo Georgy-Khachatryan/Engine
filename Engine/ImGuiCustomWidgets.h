@@ -50,6 +50,7 @@ namespace ImGui {
 	bool ColorEditN(const char* label, float* color, u32 component_count);
 	bool EntityComboBox(StackAllocator* alloc, const char* label, EntitySystemBase* entity_system, u64* guid, EntityTypeID entity_type_id);
 	bool EntityComboBoxWithColor(StackAllocator* alloc, const char* label, EntitySystemBase* entity_system, float* color, u32 channel_count, u64* guid, EntityTypeID entity_type_id);
+	bool ComboBoxWithSearch(StackAllocator* alloc, const char* label, s32* current_item, const char* const items[], s32 items_count, s32 popup_max_height_in_items = -1);
 	bool ImageButtonEx(const char* str_id, ImGuiTextureID texture_id, const ImVec2& image_size, ImGuiButtonFlags flags = 0, const ImVec2& uv_min = ImVec2(0.f, 0.f), const ImVec2& uv_max = ImVec2(1.f, 1.f));
 	bool EntityDragDropSource(EntityTypeID entity_type_id, u64 guid);
 	bool EntityDragDropTarget(EntityTypeID entity_type_id, u64* guid);
@@ -73,6 +74,7 @@ namespace ImGui {
 	bool TableCombo(const char* label, s32* current_item, const char* const items[], s32 items_count, s32 popup_max_height_in_items = -1);
 	bool TableEntityComboBox(StackAllocator* alloc, const char* label, EntitySystemBase* entity_system, u64* guid, EntityTypeID entity_type_id);
 	bool TableEntityComboBoxWithColor(StackAllocator* alloc, const char* label, EntitySystemBase* entity_system, float* color, u32 channel_count, u64* guid, EntityTypeID entity_type_id);
+	bool TableComboBoxWithSearch(StackAllocator* alloc, const char* label, s32* current_item, const char* const items[], s32 items_count, s32 popup_max_height_in_items = -1);
 	
 	ImGuiMouseLock BeginMouseLock(bool should_lock_mouse, ImVec2 inclusive_lock_rect_min, ImVec2 inclusive_lock_rect_max);
 	ImGuiMouseButton EndMouseLock(ImGuiMouseLock& lock);

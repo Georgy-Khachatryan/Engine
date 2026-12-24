@@ -130,10 +130,20 @@ static void WorldComponentEntityView(StackAllocator* alloc, WorldEntitySystem& w
 				"MaterialID",
 				"LevelOfDetail",
 				"RadianceCache",
+				"RadianceCacheCellID",
+				"LightCullingGrid",
+				"LightCullingGridCellID",
+				"VisibleLightTiles",
+				"DiffuseLighting",
+				"SpecularLighting",
 			};
 			static_assert(ArraySize(debug_visualization_mode_names) == (u32)DebugVisualizationMode::Count);
 			
-			ImGui::TableCombo("Debug Visualization", (s32*)&renderer_world.debug_visualization_mode, debug_visualization_mode_names, (s32)DebugVisualizationMode::Count);
+			ImGui::TableComboBoxWithSearch(alloc, "Debug Visualization", (s32*)&renderer_world.debug_visualization_mode, debug_visualization_mode_names, (s32)DebugVisualizationMode::Count);
+			
+			if (((u32)DebugVisualizationMode::HeatmapScale & (1u << (u32)renderer_world.debug_visualization_mode)) != 0) {
+				ImGui::TableDragFloat("Heat Map Scale", &renderer_world.debug_visualization_heatmap_scale, 0.1f, 0.f, 128.f);
+			}
 			
 			ImGui::TableCheckbox("Freeze Culling State", &renderer_world.debug_freeze_culling_camera.enabled);
 			ImGui::TableCheckbox("Enable Async Compute", &renderer_world.enable_async_compute);

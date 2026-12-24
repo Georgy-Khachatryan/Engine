@@ -225,6 +225,17 @@ bool ImGui::ColorEditN(const char* label, float* color, u32 component_count) {
 	return result;
 }
 
+// We can rely on the internal ImGui string buffer used for editing strings.
+static bool ComboBoxSearchBox(FixedCountArray<char, 256>& search_pattern_buffer) {
+	if (ImGui::IsWindowAppearing() || ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_F)) {
+		ImGui::SetKeyboardFocusHere();
+	}
+	
+	ImGui::SetNextItemWidth(-FLT_MIN);
+	
+	return ImGui::InputTextWithHint("##ComboBoxSearch", "Search", search_pattern_buffer.data, search_pattern_buffer.capacity, ImGuiInputTextFlags_EnterReturnsTrue);
+}
+
 struct EntityComboBoxEntry {
 	EntityID entity_id;
 	s32 score = 0;
@@ -260,19 +271,13 @@ bool ImGui::EntityComboBox(StackAllocator* alloc, const char* label, EntitySyste
 		auto streams = ExtractComponentStreams<GuidNameQuery>(array);
 		auto entity_type_name = entity_type_name_table[entity_type_id.index];
 		
-		if (ImGui::IsWindowAppearing() || ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_F)) {
-			ImGui::SetKeyboardFocusHere();
-		}
-		
-		ImGui::SetNextItemWidth(-FLT_MIN);
-		
-		char search_pattern_buffer[256] = {}; // We can rely on the internal ImGui string buffer used for editing strings.
-		bool accept_highest_scoring_entry = ImGui::InputTextWithHint("##SearchEntities", "Search", search_pattern_buffer, sizeof(search_pattern_buffer), ImGuiInputTextFlags_EnterReturnsTrue);
+		FixedCountArray<char, 256> search_pattern_buffer;
+		bool accept_highest_scoring_entry = ComboBoxSearchBox(search_pattern_buffer);
 		
 		Array<EntityComboBoxEntry> combo_box_entries;
 		ArrayReserve(combo_box_entries, alloc, array->count);
 		
-		auto search_pattern = StringFromCString(search_pattern_buffer);
+		auto search_pattern = StringFromCString(search_pattern_buffer.data);
 		s32 type_name_score = search_pattern.count == 0 ? 0 : StringFuzzyMatch(search_pattern.data, entity_type_name.data);
 		
 		for (u64 i : BitArrayIt(array->alive_mask)) {
@@ -346,6 +351,70 @@ bool ImGui::EntityComboBoxWithColor(StackAllocator* alloc, const char* label, En
 	result |= ImGui::EntityComboBox(alloc, label, entity_system, guid, entity_type_id);
 	
 	return result;
+}
+
+bool ImGui::ComboBoxWithSearch(StackAllocator* alloc, const char* label, s32* current_item, const char* const items[], s32 items_count, s32 popup_max_height_in_items) {
+	auto* window = ImGui::GetCurrentWindow();
+	if (window->SkipItems || items_count <= 0) return false;
+	
+	s32 current_item_value = *current_item;
+	
+	if (ImGui::BeginCombo(label, items[current_item_value])) {
+		TempAllocationScope(alloc);
+		
+		FixedCountArray<char, 256> search_pattern_buffer;
+		bool accept_highest_scoring_entry = ComboBoxSearchBox(search_pattern_buffer);
+		
+		struct ComboBoxEntry {
+			s32 item_index = 0;
+			s32 score = 0;
+		};
+		
+		Array<ComboBoxEntry> combo_box_entries;
+		ArrayResize(combo_box_entries, alloc, items_count);
+		
+		auto search_pattern = StringFromCString(search_pattern_buffer.data);
+		for (s32 i = 0; i < items_count; i += 1) {
+			auto& entry = combo_box_entries[i];
+			entry.item_index = i;
+			entry.score      = StringFuzzyMatch(search_pattern.data, items[i]);
+		}
+		
+		if (search_pattern.count != 0) {
+			HeapSort<ComboBoxEntry>(combo_box_entries, [](const ComboBoxEntry& lh, const ComboBoxEntry& rh)-> bool {
+				return lh.score > rh.score;
+			});
+		}
+		
+		ImGuiListClipper clipper;
+		clipper.Begin((s32)combo_box_entries.count);
+		
+		while (clipper.Step()) {
+			for (s32 index = clipper.DisplayStart; index < clipper.DisplayEnd; index += 1) {
+				auto [item_index, score] = combo_box_entries[index];
+				
+				ImGuiScopeID(item_index);
+				
+				bool is_selected = (item_index == current_item_value);
+				if (ImGui::Selectable(items[item_index], is_selected, ImGuiSelectableFlags_SelectOnClick)) {
+					*current_item = item_index;
+				}
+			}
+		}
+		
+		if (accept_highest_scoring_entry && combo_box_entries.count != 0) {
+			*current_item = combo_box_entries[0].item_index;
+			ImGui::CloseCurrentPopup();
+		}
+		
+		if (ImGui::Shortcut(ImGuiKey_Escape)) {
+			ImGui::CloseCurrentPopup();
+		}
+		
+		ImGui::EndCombo();
+	}
+	
+	return *current_item != current_item_value;
 }
 
 bool ImGui::EntityDragDropSource(EntityTypeID entity_type_id, u64 guid) {
@@ -566,6 +635,14 @@ bool ImGui::TableEntityComboBoxWithColor(StackAllocator* alloc, const char* labe
 	return result;
 }
 
+bool ImGui::TableComboBoxWithSearch(StackAllocator* alloc, const char* label, s32* current_item, const char* const items[], s32 items_count, s32 popup_max_height_in_items) {
+	bool result = false;
+	if (ImGui::BeginTableItem(label)) {
+		result |= ImGui::ComboBoxWithSearch(alloc, "", current_item, items, items_count, popup_max_height_in_items);
+		ImGui::EndTableItem();
+	}
+	return result;
+}
 
 ImGuiContext3D* GImGui3D = nullptr;
 

@@ -673,9 +673,22 @@ void BuildRenderPassesForFrame(RendererContext* renderer_context, RecordContext*
 		TerrainEditorLayersRenderPass::InvalidateBuildStates(world_system);
 	}
 	
-	auto& debug_geometry = render_passes.Add<DebugGeometryRenderPass>();
-	debug_geometry.debug_mesh_instance_arrays = renderer_world.debug_mesh_instance_arrays;
-	debug_geometry.debug_geometry_buffer      = &renderer_context->debug_geometry_buffer;
+	
+	bool enable_debug_visalization = (renderer_world.debug_visualization_mode != DebugVisualizationMode::None);
+	bool is_hdr_debug_visalization = ((u32)DebugVisualizationMode::HdrOutput & (1u << (u32)renderer_world.debug_visualization_mode)) != 0;
+	{
+		auto& debug_geometry = render_passes.Add<DebugGeometryRenderPass>();
+		debug_geometry.debug_mesh_instance_arrays = renderer_world.debug_mesh_instance_arrays;
+		debug_geometry.debug_geometry_buffer      = &renderer_context->debug_geometry_buffer;
+		
+		if (enable_debug_visalization && is_hdr_debug_visalization) {
+			auto& debug_visualization = render_passes.Add<DebugVisualizationRenderPass>();
+			debug_visualization.scene_radiance = VirtualResourceID::SceneRadiance;
+			debug_visualization.mode           = renderer_world.debug_visualization_mode;
+			debug_visualization.heatmap_scale  = renderer_world.debug_visualization_heatmap_scale;
+		}
+	}
+	
 	
 	auto scene_radiance = VirtualResourceID::SceneRadianceResult;
 	if (world_entity.anti_aliasing_settings->method == AntiAliasingMethod::DLSS) {
@@ -699,17 +712,22 @@ void BuildRenderPassesForFrame(RendererContext* renderer_context, RecordContext*
 	tone_mapping.tone_mapping_settings = *world_entity.tone_mapping_settings;
 	tone_mapping.scene_radiance        = scene_radiance;
 	
-	if (renderer_world.debug_visualization_mode != DebugVisualizationMode::None) {
-		auto& debug_visualization = render_passes.Add<DebugVisualizationRenderPass>();
-		debug_visualization.scene_radiance = scene_radiance;
-		debug_visualization.mode = renderer_world.debug_visualization_mode;
+	
+	{
+		if (enable_debug_visalization && is_hdr_debug_visalization == false) {
+			auto& debug_visualization = render_passes.Add<DebugVisualizationRenderPass>();
+			debug_visualization.scene_radiance = scene_radiance;
+			debug_visualization.mode           = renderer_world.debug_visualization_mode;
+			debug_visualization.heatmap_scale  = renderer_world.debug_visualization_heatmap_scale;
+		}
+		
+		if (renderer_world.output_screenshot_state.readback_state != ScreenshotReadbackState::None) {
+			auto& screenshot_readback = render_passes.Add<DebugScreenshotReadbackRenderPass>();
+			screenshot_readback.state = &renderer_world.output_screenshot_state;
+			screenshot_readback.render_target_id = scene_radiance;
+		}
 	}
 	
-	if (renderer_world.output_screenshot_state.readback_state != ScreenshotReadbackState::None) {
-		auto& screenshot_readback = render_passes.Add<DebugScreenshotReadbackRenderPass>();
-		screenshot_readback.state = &renderer_world.output_screenshot_state;
-		screenshot_readback.render_target_id = scene_radiance;
-	}
 	
 	auto& output_settings = renderer_world.output_settings;
 	

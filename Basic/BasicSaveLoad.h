@@ -20,14 +20,15 @@ struct alignas(64) SaveLoadBuffer {
 	u8* ReserveSaveBytes(u64 size) {
 		DebugAssert(direction == SaveLoadDirection::Saving, "Trying to write to SaveLoad buffer with save load direction '%'.", (u32)direction);
 		
-		if (data.count + size > data.capacity) {
-			u64 new_capacity = Math::Max(data.capacity * 3 / 2 + 1, minimum_entry_size);
+		u64 new_count = data.count + size;
+		if (new_count > data.capacity) {
+			u64 new_capacity = Math::Max(Math::Max(data.capacity * 3 / 2, new_count), minimum_entry_size);
 			data.data     = (u8*)alloc->Reallocate(data.data, data.capacity, new_capacity);
 			data.capacity = new_capacity;
 		}
 		
 		u8* result = data.data + data.count;
-		data.count += size;
+		data.count = new_count;
 		
 		return result;
 	}

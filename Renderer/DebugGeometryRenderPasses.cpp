@@ -340,7 +340,7 @@ void DebugVisualizationRenderPass::RecordPass(RecordContext* record_context) {
 	CmdSetRootSignature(record_context, root_signature);
 	CmdSetPipelineState(record_context, pipeline_id);
 	
-	CmdSetRootArgument(record_context, root_signature.constants, { mode });
+	CmdSetRootArgument(record_context, root_signature.constants, { mode, heatmap_scale });
 	CmdSetRootArgument(record_context, root_signature.descriptor_table, descriptor_table);
 	CmdSetRootArgument(record_context, root_signature.scene, VirtualResourceID::SceneConstants);
 	
